@@ -70,7 +70,12 @@ def parser():
     return ap
 
 
-def main(argv=None, now=None):
+def main(argv=None):
+    """Console entry: returns None, because a launcher turns any return value into the exit code."""
+    run(argv)
+
+
+def run(argv=None, now=None):
     a = parser().parse_args(argv)
     cfg = config.load(a.config)
     now = now or datetime.datetime.now()

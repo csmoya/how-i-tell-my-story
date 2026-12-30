@@ -16,7 +16,7 @@ class Gate(unittest.TestCase):
 
     def run_(self, *argv, now=TODAY):
         with contextlib.redirect_stdout(io.StringIO()):
-            return cli.main(["--config", self.cfg_path, *argv], now)
+            return cli.run(["--config", self.cfg_path, *argv], now)
 
     def ev(self, url, type_="answers", e="E", n=1, u=2, f="2026-12-20", site="g", now=TODAY, reopen=None):
         extra = ["--reopen", reopen] if reopen else []
@@ -101,6 +101,17 @@ class Gate(unittest.TestCase):
         rev = [{"verdict": "draft", "posted_on": "2026-12-01", "reviewed_on": "2026-12-08", "replies": 0}] * 20
         self.assertIn("STOP", gate.summary(rev, self.cfg))
         self.assertNotIn("STOP", gate.summary(rev[:19], self.cfg))
+
+
+class Entry(unittest.TestCase):
+    def test_success_exits_zero(self):
+        import subprocess, sys
+        d = tempfile.mkdtemp()
+        cmd = [sys.executable, "-c", "from nospam.cli import main; import sys; sys.exit(main(sys.argv[1:]))",
+               "--config", os.path.join(d, "nospam.json")]
+        root = os.path.join(os.path.dirname(__file__), "..")
+        self.assertEqual(subprocess.run(cmd + ["lint", "--text", "It works for me."], cwd=root, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(cmd + ["lint", "--text", "1 and 2. 3 and 4."], cwd=root, capture_output=True).returncode, 1)
 
 
 class Lint(unittest.TestCase):
