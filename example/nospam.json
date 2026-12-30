@@ -1,0 +1,21 @@
+{
+  "log": "threads.json",
+  "counter_out": "counter.md",
+  "limits": {"per_burst": 3, "burst_hours": 2, "per_day": 10},
+  "families": [{"prefix": "https://t.me/", "max_sites_per_burst": 3}],
+  "evidence_max_age_days": 30,
+  "brand": {
+    "names": ["Acme Notes", "acmenotes.io"],
+    "silent_until": "2027-02-01",
+    "sites": {
+      "https://www.facebook.com/groups/111": "yes",
+      "https://www.facebook.com/groups/222": "no",
+      "https://www.reddit.com/r/": "no"
+    }
+  },
+  "channels": [
+    {"network": "Facebook", "name": "Notes power users", "site": "https://www.facebook.com/groups/111", "status": "active", "note": "Rules allow a tool if you explain what it does"},
+    {"network": "Facebook", "name": "AI in plain words", "site": "https://www.facebook.com/groups/222", "status": "active", "note": "No promotion: answer only"},
+    {"network": "Reddit", "name": "r/ObsidianMD", "site": "https://www.reddit.com/r/obsidianmd", "status": "not joined", "note": "New account: build karma first"}
+  ]
+}

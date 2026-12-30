@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "share-without-getting-banned"
+version = "0.1.0"
+description = "Answer in communities only with something of your own, at a pace no moderator flags: a gate that says draft or quiet before you write."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Carlos Moya"}]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+nospam = "nospam.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nospam*"]

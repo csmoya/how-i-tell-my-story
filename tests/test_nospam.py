@@ -1,0 +1,156 @@
+import contextlib, datetime, io, json, os, tempfile, unittest
+from nospam import cli, config, counter, gate, lint
+
+D = lambda y, m, d, h=12, mi=0: datetime.datetime(y, m, d, h, mi)
+TODAY = D(2026, 12, 24)
+U = "https://x.com/"
+
+
+class Gate(unittest.TestCase):
+    """The order matters: one log, one story, like the real one."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.cfg_path = os.path.join(self.dir, "nospam.json")
+        self.cfg = config.load(self.cfg_path)
+
+    def run_(self, *argv, now=TODAY):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cli.main(["--config", self.cfg_path, *argv], now)
+
+    def ev(self, url, type_="answers", e="E", n=1, u=2, f="2026-12-20", site="g", now=TODAY, reopen=None):
+        extra = ["--reopen", reopen] if reopen else []
+        return self.run_("evaluate", "--site", U + site, "--url", U + url, "--type", type_, "--evidence", e,
+                         "--novelty", str(n), "--usefulness", str(u), "--reason", "r", "--evidence-date", f, *extra, now=now)
+
+    def post(self, url, text, now=TODAY):
+        return self.run_("posted", "--url", U + url, "--text", text, now=now)
+
+    def fails(self, f):
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                f()
+        except SystemExit as e:
+            return bool(e.code)
+        return False
+
+    def log(self):
+        return gate.read(self.cfg["log"])
+
+    def brakes(self, site, threads, now, url=""):
+        return gate.site_brakes(site, threads, now, self.cfg, url)
+
+    def test_story(self):
+        self.assertEqual(self.ev("a"), "draft")
+        self.assertEqual(self.ev("b", n=0), "quiet")
+        self.assertTrue(self.fails(lambda: self.ev("b", n=2)))            # no retrying until it passes
+        self.assertEqual(self.ev("b", n=2, reopen="the thread changed"), "draft")
+        self.assertEqual(len(next(x for x in self.log() if x["url"] == U + "b")["attempts"]), 1)
+        self.assertEqual(self.ev("c", n=1, u=1), "quiet")
+        self.assertEqual(self.ev("d", f=""), "quiet")                      # undated evidence
+        self.assertEqual(self.ev("e", e="D", n=2), "quiet")                # reasoning that answers
+        self.assertEqual(self.ev("e2", "nuances", e="D", n=2, f=""), "draft")
+        self.assertEqual(self.ev("f", e="F"), "quiet")                     # encyclopedia
+        self.assertEqual(self.ev("f2", "refutes", e="F"), "draft")
+        self.assertEqual(self.ev("f3", "refutes", e="E"), "quiet")
+        self.assertEqual(self.ev("h", f="2026-10-01"), "quiet")            # old evidence
+        self.assertTrue(self.fails(lambda: self.ev("i", f="2030-01-01")))  # future date
+        self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", U + "g", "--url", "fb", "--type", "nothing",
+                                                     "--evidence", "N", "--novelty", "0", "--usefulness", "0", "--reason", "r")))
+        self.assertEqual(self.ev("p2"), "draft")
+        self.assertEqual(self.ev("p3"), "draft")
+        self.assertEqual(self.post("a?comment_id=1", "one"), [])          # the query string does not count
+        self.assertTrue(self.fails(lambda: self.ev("a")))                  # once per thread
+        self.assertTrue(self.fails(lambda: self.post("a", "again")))
+        self.assertEqual(self.ev("k2", site="other"), "draft")
+        self.assertEqual(self.post("k2", "one"), ["same text as another post"])
+        self.assertEqual(self.post("p2", "two", D(2026, 12, 24, 12)), [])
+        self.assertEqual(self.post("p3", "three", D(2026, 12, 24, 13)), [])
+        self.assertIn("free at 14:00", self.brakes(U + "g", self.log(), D(2026, 12, 24, 13))[0])
+        self.assertEqual(self.brakes(U + "g", self.log(), D(2026, 12, 24, 14)), [])
+        self.assertEqual(self.brakes(U + "other", self.log(), D(2026, 12, 24, 14)), [])
+        self.assertTrue(self.fails(lambda: self.ev("z", now=D(2026, 12, 31))))  # pending before new
+        for u in ("a", "k2", "p2", "p3"):
+            self.run_("review", "--url", U + u, "--replies", "0", *(["--moderated"] if u == "a" else []), now=D(2027, 1, 3))
+        self.run_("review", "--url", U + "a", "--replies", "1", now=D(2027, 1, 3))
+        self.assertEqual(self.ev("z", f="2027-01-20", now=D(2027, 2, 1)), "quiet")  # still stopped
+        self.run_("reopen-site", "--site", U + "g", now=D(2027, 2, 1))
+        self.assertEqual(self.ev("z2", f="2027-01-20", now=D(2027, 2, 1)), "draft")
+        self.assertTrue(self.fails(lambda: self.run_("review", "--url", U + "a", "--replies", "-5")))
+        self.run_("edited", "--url", U + "k2", "--text", "new", now=D(2027, 2, 1))
+        k2 = next(x for x in self.log() if x["url"] == U + "k2")
+        self.assertEqual((k2["text"], k2["previous_texts"], k2["posted_on"]), ("new", ["one"], "2026-12-24"))
+        self.assertTrue(self.fails(lambda: self.run_("edited", "--url", U + "z2", "--text", "x")))
+
+    def test_families_day_cap_and_replies(self):
+        tg = [{"site": f"https://t.me/{g}", "posted_on": "2026-12-24", "posted_at": f"2026-12-24T{h}"}
+              for g, h in (("a", "10:00"), ("b", "10:20"), ("c", "10:40"), ("a", "10:50"))]
+        tel = lambda g, h, m=0, xs=tg: self.brakes(f"https://t.me/{g}", xs, D(2026, 12, 24, h, m))
+        self.assertIn("free at 12:20", tel("d", 11)[0])        # a fourth group waits for the first to expire
+        self.assertEqual(tel("a", 11) + tel("d", 12, 20) + tel("d", 11, 0, tg[:2]), [])
+        self.assertEqual(self.brakes("https://forum", tg, D(2026, 12, 24, 11)), [])
+        ten = [{"site": "s", "posted_on": "2026-12-24"}] * 10
+        self.assertIn("free tomorrow", self.brakes("s", ten, D(2026, 12, 24, 23))[0])
+        self.assertEqual(self.brakes("s", ten[1:], D(2026, 12, 24, 23)) + self.brakes("s", ten, D(2026, 12, 25, 0)), [])
+        replies = [{**x, "url": f"https://f/{i}/reply-ana"} for i, x in enumerate(ten)]
+        self.assertEqual(self.brakes("s", replies, D(2026, 12, 24, 23)), [])               # replying spends nothing
+        self.assertEqual(self.brakes("s", ten, D(2026, 12, 24, 23), "https://f/9/reply-ana"), [])
+        self.assertTrue(self.brakes("s", [{**ten[0], "moderated": True}], D(2026, 12, 24, 23), "https://f/9/reply-ana"))
+
+    def test_stop_rule(self):
+        rev = [{"verdict": "draft", "posted_on": "2026-12-01", "reviewed_on": "2026-12-08", "replies": 0}] * 20
+        self.assertIn("STOP", gate.summary(rev, self.cfg))
+        self.assertNotIn("STOP", gate.summary(rev[:19], self.cfg))
+
+
+class Lint(unittest.TestCase):
+    cfg = config.load(None)
+
+    def test_form(self):
+        p = lambda t: lint.problems(t, self.cfg)
+        self.assertTrue(p("I tested 47 questions and found 38% of them."))
+        self.assertTrue(p("It works. I tried it twice. It never failed."))
+        self.assertTrue(p("It found it every time. Small sample, one client."))
+        self.assertTrue(p("On git push: I'd look at what it carries."))
+        self.assertFalse(p("Los subtítulos salieron entre 2 y 4 segundos tarde, así que tuve que rehacerlo con Qwen3."))
+        self.assertFalse(p("Busco con unas palabras y la nota está escrita con otras. ¿A vosotros qué os funciona?"))
+
+    def test_brand(self):
+        brand = {"names": ["Acme", "acme.io"], "silent_until": "2027-02-01",
+                 "sites": {"https://ok.com": "yes", "https://strict.com": "no"}}
+        b = lambda t, site, day: lint.brand_problems(t, site, datetime.date.fromisoformat(day), brand)
+        self.assertIn("before 2027-02-01", b("I built Acme for this.", "https://ok.com/x", "2027-01-31")[0])
+        self.assertEqual(b("I built Acme for this.", "https://ok.com/x", "2027-02-01"), [])
+        self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])
+        self.assertIn("«ask»", b("Acme does it", "https://unknown.com/t", "2027-03-01")[0])  # no row means ask
+        self.assertEqual(b("Acmefoo and acmes are other words", "https://strict.com", "2027-01-01"), [])
+
+
+class Counter(unittest.TestCase):
+    def test_report(self):
+        cfg = config.load(None)
+        row = lambda n, s, st: {"network": "R", "name": n, "site": s, "status": st, "note": ""}
+        cfg["channels"] = [row("A", "https://a", "active"), row("B", "https://b", "active"), row("P", "", "stopped")]
+        x = lambda s, d, **k: {"site": s, "url": s + "/1", "type": "extends", "posted_on": d, "text": "hi", **k}
+        threads = [x("https://a", "2026-12-26", reviewed_on="2026-12-27", replies=2), x("https://a", "2026-12-27"),
+                   x("https://new", "2026-12-27"), {"site": "https://a", "url": "https://a/2", "type": "nothing"}]
+        threads += [x("https://b", "2026-12-27", posted_at=f"2026-12-27T1{h}:00") for h in (1, 1, 2)]
+        t = counter.report(threads, cfg, D(2026, 12, 27, 12, 30))
+        self.assertIn("| R | A | · | · | · | · | · | 1 | 1 | 2 | Yes |", t)
+        self.assertIn("| 3 | 3 | From 13:00 |", t)
+        self.assertIn("| No row | https://new |", t)          # an unknown site is never lost
+        self.assertIn("| R | P | · | · | · | · | · | · | · | 0 | Stopped |", t)
+        self.assertIn("| A | 2 | 1 | 1 |", t)
+
+
+class Example(unittest.TestCase):
+    def test_example_config_loads(self):
+        here = os.path.join(os.path.dirname(__file__), "..", "example", "nospam.json")
+        cfg = config.load(here)
+        self.assertTrue(cfg["brand"]["names"] and cfg["channels"])
+        with open(here, encoding="utf-8") as f:
+            self.assertEqual(set(json.load(f)) - set(config.DEFAULTS), set())  # no key the engine ignores
+
+
+if __name__ == "__main__":
+    unittest.main()

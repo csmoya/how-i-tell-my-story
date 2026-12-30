@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Tests what is being pushed, on this machine: there is no CI. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+set -euo pipefail
+ZERO=0000000000000000000000000000000000000000
+while read -r _ sha _ _; do
+  [ "$sha" = "$ZERO" ] && continue  # a branch is being deleted
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  git archive "$sha" | tar -x -C "$tmp"
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  (cd "$tmp" && python3 -m unittest discover -s tests) || { echo "✗ tests fail: not pushed" >&2; exit 1; }
+  rm -rf "$tmp"
+done
