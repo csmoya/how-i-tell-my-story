@@ -1,7 +1,7 @@
 # How I tell my story
 
 **Talk about what you build in communities, forums and groups only when you have something of your own to add, at a
-pace no moderator flags, and without naming your product where the rules say no.** It is a small, zero-dependency
+pace you set yourself, and without naming your product where the rules say no.** It is a small, zero-dependency
 Python gate you run before you draft a reply: it says DRAFT or QUIET, keeps the quiet ones too, and blocks the next
 post on a site that is already at its limit or already warned you. The story has to be yours: something you measured
 or something you do. With neither, the answer is silence.
@@ -12,8 +12,10 @@ or something you do. With neither, the answer is silence.
 **What it did for one founder from December 24 to 30, 2026** (forums, Facebook groups, Telegram, Discord, LinkedIn):
 
 - 236 threads evaluated, 53 of them answered with silence: nothing measured or practised to add, or already said.
-- 204 posts, 44 reviewed a week later, 43 of those with a reply. One moderator warning, and that site stopped itself
-  until it was reopened by hand.
+- 204 posts and one moderator warning; that site stopped itself until it was reopened by hand.
+- 44 reviewed early, 43 of them with a reply. That number was flattering: early reviews follow the notifications. Of the
+  7 posts old enough that every one had to be reviewed, 1 got a reply (95% range 3–51%). The counter now reports only
+  that second kind, with its range.
 - The brand check came later. Run over those 204 posts, it found 6 that named the product, most of them answers to
   someone who asked for the link. It now shows each one before it goes out, so naming the product is a decision.
 
@@ -35,12 +37,13 @@ so this checks them, and leaves to you what a machine cannot judge (whether the 
 | Pace | 3 posts you start per site every 2 hours, 10 a day; sites under one prefix (Telegram groups) count together | Bursts are what moderators and spam filters see |
 | Replies | A reply to whoever answered you (`…/reply-name`) spends no limit | Answering people back is the conversation, not promotion |
 | Warnings | A site that warned or deleted stops until you reopen it by hand | One warning is cheap; a second is a ban |
-| Review | Posts older than 7 days must be reviewed before new threads; after 20 reviewed with fewer than 3 replies, STOP | Volume with no replies is noise |
+| Review | Posts older than 7 days must be reviewed before new threads; the reply rate counts only those, with a 95% Wilson range; after 20 of them with fewer than 3 replies, STOP | Reviewing what notified you inflates the rate, and with tens of posts a bare percentage misleads |
 | Form | One number at most, no report phrases ("small sample"), no three short sentences in a row, no "On X:" openings | Chained numbers and hedges read as a generated report |
-| Brand | Your product's names are blocked in communities before `silent_until`, and on sites whose rules say `no` or `ask`; your own channels (`always`) are never blocked | A new account that names its product from day one is spam, whatever the reply says |
-| Duplicates | The same text posted twice is flagged | Copy-paste across groups is the first thing reported |
+| Brand | Your product's names are blocked in communities before `silent_until`, and on sites whose rules say `no` or `ask`; your own channels (`always`) are never blocked. Where it may be named, the same message must say it is yours ("I built it", "lo he hecho yo") | A new account that names its product from day one is spam, and hiding that it is yours is unlawful in the EU (UCPD annex I, 22) and under the FTC endorsement guides |
+| Duplicates | A draft that shares 60% or more of its words, in order, with one of your posts fails `lint` | Copy-paste across groups, even lightly reworded, is the first thing reported |
 
-The manual part (directories, cold email, personal profiles) is in [docs/manual-checklist.md](docs/manual-checklist.md).
+The limits are a choice, not a platform rule: almost no platform publishes one for ordinary posting, so set yours in
+`nospam.json`. The manual part (directories, cold email, personal profiles) is in [docs/manual-checklist.md](docs/manual-checklist.md).
 
 ## Quick start
 

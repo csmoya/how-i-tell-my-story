@@ -12,9 +12,8 @@ def table(head, rows):
     return ["| " + " | ".join(map(cell, r)) + " |" for r in [head, ["---"] * len(head), *rows]] + [""]
 
 
-def effect(xs):
-    rev = [x for x in xs if x.get("reviewed_on")]
-    return len(xs), len(rev), sum(x["replies"] > 0 for x in rev)
+def effect(xs, today, cfg):
+    return len(xs), gate.rate(gate.closed(xs, today, cfg))
 
 
 def report(threads, cfg, now):
@@ -48,10 +47,13 @@ def report(threads, cfg, now):
     rows = [[c["network"], c["name"], *[on(of(c), d) or "·" for d in week], len(of(c)), free(c)] for c in inside]
     rows.append(["**Total**", "", *[on(pub, d) or "·" for d in week], len(pub), ""])
     out += table(["Network", "Channel", *map(short, week), "Total", "Can post now?"], rows)
-    out += ["## What works", "", "«With a reply» counts reviewed posts only. Under 10 reviewed, draw no conclusions.", ""]
-    out += table(["Channel", "Posted", "Reviewed", "With a reply"], [[c["name"], *effect(of(c))] for c in inside if of(c)])
-    out += table(["Type", "Posted", "Reviewed", "With a reply"],
-                 [[t, *effect(xs)] for t in gate.TYPES if (xs := [x for x in pub if x["type"] == t])])
+    out += ["## What works", "",
+            f"«With a reply» counts only posts at least {cfg['review_after_days']} days old, which all had to be reviewed; "
+            "the range is where the true rate likely sits (95%). Ranges that overlap are not a difference.", ""]
+    head = ["Posted", f"With a reply, {cfg['review_after_days']}+ days old"]
+    out += table(["Channel", *head], [[c["name"], *effect(of(c), today, cfg)] for c in inside if of(c)])
+    out += table(["Type", *head],
+                 [[t, *effect(xs, today, cfg)] for t in gate.TYPES if (xs := [x for x in pub if x["type"] == t])])
     out += ["## Notes per channel", ""] + [f"- **{c['name']}** ({c['network']}): {c['note']}"
                                             for c in inside if c.get("note")] + [""]
     out += ["## Not joined yet", ""] + [f"- **{c['name']}** ({c['network']}): {c.get('note', '')}"

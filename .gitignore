@@ -5,3 +5,4 @@ threads.json
 counter.md
 !example/nospam.json
 .private-terms
+*.egg-info/

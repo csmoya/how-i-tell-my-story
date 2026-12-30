@@ -1,5 +1,5 @@
 """The gate decides answer or stay quiet before anything is drafted, and the log keeps the quiet ones too."""
-import datetime, json, os, sys
+import datetime, json, math, os, sys
 
 TYPES = ("answers", "extends", "nuances", "refutes", "nothing")
 # M measured (number, base, date) · E empirical (a practice you use) · D a distinction only · F a public source · N nothing
@@ -102,14 +102,37 @@ def write(threads, path):
     os.replace(tmp, path)
 
 
-def summary(threads, cfg):
+def wilson(k, n, z=1.96):
+    """95% range for k of n: honest with tens of posts, where a bare percentage is not."""
+    if not n:
+        return 0.0, 1.0
+    p, c = k / n, z * z / n
+    mid, half = p + c / 2, z * math.sqrt(p * (1 - p) / n + c / (4 * n))
+    return max(0.0, (mid - half) / (1 + c)), min(1.0, (mid + half) / (1 + c))
+
+
+def closed(threads, today, cfg):
+    """Posts old enough that every one had to be reviewed. Reviewing only what notified you would inflate the rate."""
+    return [x for x in threads if x.get("posted_on") and x.get("reviewed_on")
+            and days(x["posted_on"], today) >= cfg["review_after_days"]]
+
+
+def rate(xs):
+    k = sum(x["replies"] > 0 for x in xs)
+    lo, hi = wilson(k, len(xs))
+    return f"{k} of {len(xs)} ({lo:.0%}–{hi:.0%})" if xs else "none yet"
+
+
+def summary(threads, cfg, today):
     pub = [x for x in threads if x.get("posted_on")]
     rev = [x for x in pub if x.get("reviewed_on")]
-    useful = sum(x["replies"] > 0 for x in rev)
+    done = closed(threads, today, cfg)
     lines = [f"evaluated {len(threads)} · quiet {sum(x['verdict'] == 'quiet' for x in threads)} · posted {len(pub)} · "
-             f"edited {sum(bool(x.get('edited')) for x in pub)} · reviewed {len(rev)} · with a reply {useful} · "
-             f"moderated {sum(bool(x.get('moderated') or x.get('reopened_on')) for x in pub)}"]
+             f"edited {sum(bool(x.get('edited')) for x in pub)} · reviewed {len(rev)} · "
+             f"moderated {sum(bool(x.get('moderated') or x.get('reopened_on')) for x in pub)}",
+             f"with a reply, posts at least {cfg['review_after_days']} days old: {rate(done)}; "
+             f"{len(rev) - len(done)} reviewed earlier do not count yet"]
     stop = cfg["stop_rule"]
-    if len(rev) >= stop["after_reviewed"] and useful < stop["min_with_reply"]:
+    if len(done) >= stop["after_reviewed"] and sum(x["replies"] > 0 for x in done) < stop["min_with_reply"]:
         lines.append(f"STOP: fewer than {stop['min_with_reply']} with a reply after {stop['after_reviewed']} posts. Rethink it.")
     return "\n".join(lines)

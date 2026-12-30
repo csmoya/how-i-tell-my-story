@@ -1,4 +1,4 @@
-"""nospam: answer in communities only when you have something of your own, at a pace no moderator flags.
+"""nospam: answer in communities only when you have something of your own, at a pace you set yourself.
 
   nospam evaluate --site URL --url URL --type T --evidence M|E|D|F|N [--evidence-date YYYY-MM-DD]
                   --novelty 0-2 --usefulness 0-2 --reason "..." [--reopen "what changed"]
@@ -112,7 +112,7 @@ def run(argv=None, now=None):
         print(new["verdict"].upper() + (" · " + "; ".join(no) if no else ""))
         return new["verdict"]
     if a.cmd == "lint":
-        no = lint.problems(a.text, cfg, a.site or "", today)
+        no = lint.problems(a.text, cfg, a.site or "", today) + lint.near_duplicates(a.text, threads, cfg)
         print("\n".join("✗ " + x for x in no) or "Form is fine. Now read it aloud.")
         if no:
             sys.exit(1)
@@ -127,8 +127,7 @@ def run(argv=None, now=None):
         # Logged even past a brake: the post is out, and losing it from the log would be worse.
         warn = gate.site_brakes(t["site"], threads, now, cfg, t["url"])
         warn += lint.brand_problems(a.text, t["site"], today, cfg["brand"])
-        if any(x.get("text") == a.text for x in threads):
-            warn.append("same text as another post")
+        warn += lint.near_duplicates(a.text, threads, cfg)
         t.update(posted_on=today.isoformat(), posted_at=now.isoformat(timespec="minutes"), text=a.text, edited=a.edited)
         save()
         print("Logged." + (" WARNING, a brake was skipped: " + "; ".join(warn) if warn else ""))
@@ -149,7 +148,7 @@ def run(argv=None, now=None):
             print(x["posted_on"], x["url"])
         return
     elif a.cmd == "summary":
-        print(gate.summary(threads, cfg))
+        print(gate.summary(threads, cfg, today))
         return
     elif a.cmd == "counter":
         print(counter.report(threads, cfg, now))

@@ -1,5 +1,5 @@
 """Does it read like a person telling it, and does it name the product where it should not? Form only: read it aloud."""
-import datetime, re
+import datetime, difflib, re
 
 # "between 2 and 4" and "4 to 6" are one number; Qwen3 or M4 are not numbers.
 NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s*(?:y|a|to|and|-)\s*\d+(?:[.,]\d+)*)?")
@@ -22,6 +22,21 @@ def brand_problems(text, site, today, brand):
         return [f"names {', '.join(named)} before {brand['silent_until']}: no mentions in communities until then"]
     if policy != "yes":
         return [f"names {', '.join(named)} on a site whose rules say «{policy}»: answer without the product"]
+    if not any(re.search(p, text, re.I) for p in brand["disclosure"]):
+        return [f"names {', '.join(named)} without saying it is yours: add «I built it» or «lo he hecho yo» in this message"]
+    return []
+
+
+def near_duplicates(text, threads, cfg):
+    """A post that retells another one word for word, in another place, is what spam filters look for."""
+    words = lambda t: re.findall(r"\w+", t.lower())
+    mine, top = words(text), cfg["lint"]["max_similarity"]
+    # shortcut: compares with every post you made, fine for thousands; index by words past that.
+    for x in threads:
+        if x.get("text") and x.get("posted_on"):
+            s = difflib.SequenceMatcher(None, mine, words(x["text"]), autojunk=False)
+            if s.real_quick_ratio() >= top and s.quick_ratio() >= top and s.ratio() >= top:
+                return [f"{s.ratio():.0%} like what you posted in {x['url']}: tell it anew"]
     return []
 
 

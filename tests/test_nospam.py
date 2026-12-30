@@ -63,7 +63,7 @@ class Gate(unittest.TestCase):
         self.assertTrue(self.fails(lambda: self.ev("a")))                  # once per thread
         self.assertTrue(self.fails(lambda: self.post("a", "again")))
         self.assertEqual(self.ev("k2", site="other"), "draft")
-        self.assertEqual(self.post("k2", "one"), ["same text as another post"])
+        self.assertIn("100% like what you posted", self.post("k2", "one")[0])
         self.assertEqual(self.post("p2", "two", D(2026, 12, 24, 12)), [])
         self.assertEqual(self.post("p3", "three", D(2026, 12, 24, 13)), [])
         self.assertIn("free at 14:00", self.brakes(U + "g", self.log(), D(2026, 12, 24, 13))[0])
@@ -97,10 +97,20 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.brakes("s", ten, D(2026, 12, 24, 23), "https://f/9/reply-ana"), [])
         self.assertTrue(self.brakes("s", [{**ten[0], "moderated": True}], D(2026, 12, 24, 23), "https://f/9/reply-ana"))
 
-    def test_stop_rule(self):
+    def test_stop_rule_and_closed_posts(self):
         rev = [{"verdict": "draft", "posted_on": "2026-12-01", "reviewed_on": "2026-12-08", "replies": 0}] * 20
-        self.assertIn("STOP", gate.summary(rev, self.cfg))
-        self.assertNotIn("STOP", gate.summary(rev[:19], self.cfg))
+        day = datetime.date(2026, 12, 10)
+        self.assertIn("STOP", gate.summary(rev, self.cfg, day))
+        self.assertNotIn("STOP", gate.summary(rev[:19], self.cfg, day))
+        # Reviewed early because a reply notified you: shown apart, never in the rate or the stop rule.
+        early = [{**rev[0], "posted_on": "2026-12-09", "reviewed_on": "2026-12-09", "replies": 1}] * 30
+        s = gate.summary(rev[:19] + early, self.cfg, day)
+        self.assertIn("0 of 19 (0%–17%); 30 reviewed earlier do not count yet", s)
+
+    def test_wilson(self):
+        self.assertEqual([round(v, 2) for v in gate.wilson(6, 20)], [0.15, 0.52])   # Brown, Cai & DasGupta 2001
+        self.assertEqual(gate.wilson(0, 0), (0.0, 1.0))
+        self.assertEqual(gate.rate([]), "none yet")
 
 
 class Entry(unittest.TestCase):
@@ -126,12 +136,22 @@ class Lint(unittest.TestCase):
         self.assertFalse(p("Los subtítulos salieron entre 2 y 4 segundos tarde, así que tuve que rehacerlo con Qwen3."))
         self.assertFalse(p("Busco con unas palabras y la nota está escrita con otras. ¿A vosotros qué os funciona?"))
 
+    def test_near_duplicates(self):
+        old = [{"url": "https://a/1", "posted_on": "2026-12-20",
+                "text": "I keep one line per project in the file and Claude reads it before it starts."}]
+        d = lambda t: lint.near_duplicates(t, old, self.cfg)
+        self.assertIn("like what you posted in https://a/1", d("I keep one line per project in that file, and Claude reads it before starting.")[0])
+        self.assertEqual(d("Mine is a list: one line per lesson, and new ones go at the bottom."), [])
+        self.assertEqual(lint.near_duplicates("x", [{**old[0], "posted_on": None}], self.cfg), [])  # drafts do not count
+
     def test_brand(self):
-        brand = {"names": ["Acme", "acme.io"], "silent_until": "2027-02-01",
+        brand = {**self.cfg["brand"], "names": ["Acme", "acme.io"], "silent_until": "2027-02-01",
                  "sites": {"https://ok.com": "yes", "https://strict.com": "no", "https://mine.com": "always"}}
         b = lambda t, site, day: lint.brand_problems(t, site, datetime.date.fromisoformat(day), brand)
         self.assertIn("before 2027-02-01", b("I built Acme for this.", "https://ok.com/x", "2027-01-31")[0])
         self.assertEqual(b("I built Acme for this.", "https://ok.com/x", "2027-02-01"), [])
+        self.assertEqual(b("Uso Acme, lo he hecho yo.", "https://ok.com/x", "2027-02-01"), [])
+        self.assertIn("without saying it is yours", b("Acme does that well.", "https://ok.com/x", "2027-02-01")[0])
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])
         self.assertIn("«ask»", b("Acme does it", "https://unknown.com/t", "2027-03-01")[0])  # no row means ask
         self.assertEqual(b("I built Acme", "https://mine.com/post", "2027-01-01"), [])          # own channel, even in silence
@@ -144,15 +164,16 @@ class Counter(unittest.TestCase):
         row = lambda n, s, st: {"network": "R", "name": n, "site": s, "status": st, "note": ""}
         cfg["channels"] = [row("A", "https://a", "active"), row("B", "https://b", "active"), row("P", "", "stopped")]
         x = lambda s, d, **k: {"site": s, "url": s + "/1", "type": "extends", "posted_on": d, "text": "hi", **k}
-        threads = [x("https://a", "2026-12-26", reviewed_on="2026-12-27", replies=2), x("https://a", "2026-12-27"),
+        threads = [x("https://a", "2026-12-20", reviewed_on="2026-12-27", replies=2), x("https://a", "2026-12-27"),
                    x("https://new", "2026-12-27"), {"site": "https://a", "url": "https://a/2", "type": "nothing"}]
         threads += [x("https://b", "2026-12-27", posted_at=f"2026-12-27T1{h}:00") for h in (1, 1, 2)]
         t = counter.report(threads, cfg, D(2026, 12, 27, 12, 30))
-        self.assertIn("| R | A | · | · | · | · | · | 1 | 1 | 2 | Yes |", t)
+        self.assertIn("| R | A | · | · | · | · | · | · | 1 | 2 | Yes |", t)
         self.assertIn("| 3 | 3 | From 13:00 |", t)
         self.assertIn("| No row | https://new |", t)          # an unknown site is never lost
         self.assertIn("| R | P | · | · | · | · | · | · | · | 0 | Stopped |", t)
-        self.assertIn("| A | 2 | 1 | 1 |", t)
+        self.assertIn("| A | 2 | 1 of 1 (21%–100%) |", t)
+        self.assertIn("| B | 3 | none yet |", t)
         self.assertIn("### A (R)", t)                          # every post stays listed, with its text
         self.assertIn("](https://a/1) · extends · 2 replies. hi", t)
 

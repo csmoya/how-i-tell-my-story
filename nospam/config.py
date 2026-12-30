@@ -10,11 +10,18 @@ DEFAULTS = {
     "review_after_days": 7,
     "stop_rule": {"after_reviewed": 20, "min_with_reply": 3},
     # mention per site: always (your own channel) | yes | ask | no. Before silent_until, only "always" sites may name it.
-    "brand": {"names": [], "silent_until": "", "sites": {}},
+    # Where the product may be named, the same message must say it is yours (EU UCPD annex I.22, FTC endorsement guides).
+    "brand": {"names": [], "silent_until": "", "sites": {}, "disclosure": [
+        r"\bI (?:built|made|wrote|created|run|maintain)\b", r"\bmy (?:own )?(?:tool|app|product|project|plugin|startup)\b",
+        r"\b(?:lo|la) (?:he )?(?:hecho|hice|creado|creé|montado|monté) yo\b",
+        r"\bmi (?:propia |propio )?(?:herramienta|app|producto|proyecto|plugin)\b",
+        r"\b(?:soy|somos) (?:el |la |los )?(?:autor|autora|creador|creadora|fundador|fundadora|creadores|fundadores)\b",
+        r"\bdisclosure\b"]},
     "lint": {
         "max_numbers": 1,
         "short_words": 9,
         "short_run": 3,
+        "max_similarity": 0.6,  # share of words in the same order as one of your posts; real retellings stayed under 0.45
         "report_phrases": [r"small (?:sample|test)[,.]", r"so treat it as a hint", r"p\s*=\s*0", r"muestra pequeña"],
     },
     "channels": [],
