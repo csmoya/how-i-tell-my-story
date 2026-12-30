@@ -1,9 +1,10 @@
-# Share without getting banned
+# How I tell my story
 
 **Talk about what you build in communities, forums and groups only when you have something of your own to add, at a
 pace no moderator flags, and without naming your product where the rules say no.** It is a small, zero-dependency
 Python gate you run before you draft a reply: it says DRAFT or QUIET, keeps the quiet ones too, and blocks the next
-post on a site that is already at its limit or already warned you.
+post on a site that is already at its limit or already warned you. The story has to be yours: something you measured
+or something you do. With neither, the answer is silence.
 
 ![python](https://img.shields.io/badge/python-3.10%2B%20·%20stdlib%20only-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -44,7 +45,7 @@ The manual part (directories, cold email, personal profiles) is in [docs/manual-
 ## Quick start
 
 ```bash
-git clone https://github.com/csmoya/share-without-getting-banned && cd share-without-getting-banned
+git clone https://github.com/csmoya/how-i-tell-my-story && cd how-i-tell-my-story
 cp example/nospam.json .   # your brand, sites and channels go here; the engine holds none of it
 python3 -m nospam evaluate --site https://www.facebook.com/groups/111 --url https://www.facebook.com/groups/111/posts/9 \
   --type answers --evidence E --evidence-date 2026-12-28 --novelty 1 --usefulness 2 --reason "asks how to find old notes; I search by tag every week"
