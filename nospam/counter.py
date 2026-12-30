@@ -52,6 +52,19 @@ def report(threads, cfg, now):
     out += table(["Channel", "Posted", "Reviewed", "With a reply"], [[c["name"], *effect(of(c))] for c in inside if of(c)])
     out += table(["Type", "Posted", "Reviewed", "With a reply"],
                  [[t, *effect(xs)] for t in gate.TYPES if (xs := [x for x in pub if x["type"] == t])])
+    out += ["## Notes per channel", ""] + [f"- **{c['name']}** ({c['network']}): {c['note']}"
+                                            for c in inside if c.get("note")] + [""]
     out += ["## Not joined yet", ""] + [f"- **{c['name']}** ({c['network']}): {c.get('note', '')}"
                                          for c in channels if c["status"] == "not joined"] + [""]
+    out += ["## Every post", ""]
+    for c in channels:
+        if of(c):
+            out += [f"### {c['name']} ({c['network']})", ""]
+            for x in sorted(of(c), key=lambda x: x.get("posted_at") or x["posted_on"], reverse=True):
+                seen = f"{x['replies']} replies" if x.get("reviewed_on") else "not reviewed"
+                mark = " · edited later" if x.get("previous_texts") else ""
+                mark += " · deleted or warned" if x.get("moderated") else ""
+                text = " ".join((x.get("text") or "(no text saved)").split())
+                out += [f"- [{x['posted_on']}]({x['url']}) · {x['type']} · {seen}{mark}. {text}"]
+            out += [""]
     return "\n".join(out)

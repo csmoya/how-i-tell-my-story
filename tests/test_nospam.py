@@ -153,6 +153,8 @@ class Counter(unittest.TestCase):
         self.assertIn("| No row | https://new |", t)          # an unknown site is never lost
         self.assertIn("| R | P | · | · | · | · | · | · | · | 0 | Stopped |", t)
         self.assertIn("| A | 2 | 1 | 1 |", t)
+        self.assertIn("### A (R)", t)                          # every post stays listed, with its text
+        self.assertIn("](https://a/1) · extends · 2 replies. hi", t)
 
 
 class Example(unittest.TestCase):
