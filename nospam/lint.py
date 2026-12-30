@@ -15,11 +15,11 @@ def mentions(text, names):
 
 def brand_problems(text, site, today, brand):
     named = mentions(text, brand["names"])
-    if not named:
+    policy = next((v for k, v in brand["sites"].items() if site and site.startswith(k)), "ask")
+    if not named or policy == "always":  # your own channels: the silence is for other people's communities
         return []
     if brand["silent_until"] and today < datetime.date.fromisoformat(brand["silent_until"]):
-        return [f"names {', '.join(named)} before {brand['silent_until']}: no mentions anywhere until then"]
-    policy = next((v for k, v in brand["sites"].items() if site and site.startswith(k)), "ask")
+        return [f"names {', '.join(named)} before {brand['silent_until']}: no mentions in communities until then"]
     if policy != "yes":
         return [f"names {', '.join(named)} on a site whose rules say «{policy}»: answer without the product"]
     return []

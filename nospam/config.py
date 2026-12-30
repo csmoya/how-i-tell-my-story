@@ -9,7 +9,7 @@ DEFAULTS = {
     "evidence_max_age_days": 30,
     "review_after_days": 7,
     "stop_rule": {"after_reviewed": 20, "min_with_reply": 3},
-    # mention: yes | ask | no, per site. Before silent_until the brand is never named anywhere.
+    # mention per site: always (your own channel) | yes | ask | no. Before silent_until, only "always" sites may name it.
     "brand": {"names": [], "silent_until": "", "sites": {}},
     "lint": {
         "max_numbers": 1,

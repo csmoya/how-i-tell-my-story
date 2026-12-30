@@ -37,7 +37,7 @@ so this checks them, and leaves to you what a machine cannot judge (whether the 
 | Warnings | A site that warned or deleted stops until you reopen it by hand | One warning is cheap; a second is a ban |
 | Review | Posts older than 7 days must be reviewed before new threads; after 20 reviewed with fewer than 3 replies, STOP | Volume with no replies is noise |
 | Form | One number at most, no report phrases ("small sample"), no three short sentences in a row, no "On X:" openings | Chained numbers and hedges read as a generated report |
-| Brand | Your product's names are blocked before `silent_until`, and on sites whose rules say `no` or `ask` | A new account that names its product from day one is spam, whatever the reply says |
+| Brand | Your product's names are blocked in communities before `silent_until`, and on sites whose rules say `no` or `ask`; your own channels (`always`) are never blocked | A new account that names its product from day one is spam, whatever the reply says |
 | Duplicates | The same text posted twice is flagged | Copy-paste across groups is the first thing reported |
 
 The manual part (directories, cold email, personal profiles) is in [docs/manual-checklist.md](docs/manual-checklist.md).
@@ -60,7 +60,7 @@ run `evaluate` before it drafts anything and `lint` before it shows you the draf
 ## Config
 
 Everything that is yours lives in `nospam.json`: `limits`, `families`, `brand` (`names`, `silent_until`, and per-site
-`yes`/`ask`/`no`, matched by prefix; a site with no row counts as `ask`), `lint`, `channels` and where to write the
+`always`/`yes`/`ask`/`no`, matched by prefix; a site with no row counts as `ask`), `lint`, `channels` and where to write the
 counter. See [example/nospam.json](example/nospam.json).
 
 ## Tests

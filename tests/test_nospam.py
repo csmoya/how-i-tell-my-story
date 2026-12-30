@@ -117,12 +117,13 @@ class Lint(unittest.TestCase):
 
     def test_brand(self):
         brand = {"names": ["Acme", "acme.io"], "silent_until": "2027-02-01",
-                 "sites": {"https://ok.com": "yes", "https://strict.com": "no"}}
+                 "sites": {"https://ok.com": "yes", "https://strict.com": "no", "https://mine.com": "always"}}
         b = lambda t, site, day: lint.brand_problems(t, site, datetime.date.fromisoformat(day), brand)
         self.assertIn("before 2027-02-01", b("I built Acme for this.", "https://ok.com/x", "2027-01-31")[0])
         self.assertEqual(b("I built Acme for this.", "https://ok.com/x", "2027-02-01"), [])
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])
         self.assertIn("«ask»", b("Acme does it", "https://unknown.com/t", "2027-03-01")[0])  # no row means ask
+        self.assertEqual(b("I built Acme", "https://mine.com/post", "2027-01-01"), [])          # own channel, even in silence
         self.assertEqual(b("Acmefoo and acmes are other words", "https://strict.com", "2027-01-01"), [])
 
 
