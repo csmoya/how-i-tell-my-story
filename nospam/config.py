@@ -40,6 +40,9 @@ def load(path):
             sys.exit(f"{path} is not valid JSON: {e}")
         for k, v in mine.items():
             cfg[k] = {**cfg[k], **v} if isinstance(cfg.get(k), dict) and isinstance(v, dict) else v
+    said = cfg["brand"].get("disclosure")
+    if not isinstance(said, list) or not said or not all(isinstance(p, str) and p.strip() for p in said):
+        sys.exit("brand.disclosure must be a list of your phrases, none empty: [\"I built it\", \"lo he hecho yo\"]")
     base = os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
     for k in ("log", "counter_out"):
         if cfg[k]:

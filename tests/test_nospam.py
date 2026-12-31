@@ -216,10 +216,26 @@ class Lint(unittest.TestCase):
         self.assertEqual(ok("We built Acme."), [])
         self.assertIn("«We built Acme»", ok("Acme does it. I built it.")[0])
         brand["disclosure"] = self.cfg["brand"]["disclosure"]
+        for honest in ("Acme does it, e.g. tags. I built it.", "Acme does it. Dr. Smith said so. I built it.",
+                       "Acme does it... well. I built it.", "Acme does it 🙂. Honestly. I built it.", "Acme. I\u2018m the founder.",
+                       "Acme. I\u02bcm the founder.", "Acme. I`m the founder."):
+            self.assertEqual(ok(honest), [], honest)
+        for hidden in ("Acme does it. I built items for it.", "Acme lo hace. Lo he hecho yoga.",
+                       "Acme does it. " + "Long words here. " * 14 + "I built it."):
+            self.assertIn("without one of your phrases", ok(hidden)[0], hidden)
+        for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes"):
+            self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "nospam.json")
+            for bad in ("I built it", [""], []):   # a string or an empty phrase would match everything
+                with open(path, "w") as f:
+                    json.dump({"brand": {"disclosure": bad}}, f)
+                with self.assertRaises(SystemExit):
+                    config.load(path)
         for spelled in ("try acme notes", "Acme notes", "ACME NOTES", "Acme\nNotes", "Acme  Notes"):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         brand["names"] = ["Memory Brain"]
-        for plain_words in ("It trains your memory. Brain science says so.", "Working memory - brain training apps don't help.", "my memory, brain fog"):
+        for plain_words in ("It trains your memory. Brain science says so.", "my memory, brain fog"):
             self.assertEqual(lint.mentions(plain_words, brand["names"]), [], plain_words)
         brand["names"] = ["Acme", "acme.io"]
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])

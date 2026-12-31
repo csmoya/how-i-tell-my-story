@@ -13,12 +13,12 @@ def name_re(n):
     """Acme Notes also as acme notes, AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io; never across a sentence.
     It errs towards seeing the name: a false alarm costs a look, a miss breaks the silence."""
     parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", n) if p]
-    return r"(?<!\w)" + r"(?:\s+|[_-]|\.(?!\s))?".join(parts) + r"(?!\w)"
+    return r"(?<!\w)" + r"(?:\s*[_\-\u2010-\u2015]+\s*|\s+|\.(?!\s))?".join(parts) + r"(?!\w)"
 
 
 def plain(text):
     # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
-    text = unicodedata.normalize("NFKC", text).replace("\u2019", "'")
+    text = re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", unicodedata.normalize("NFKC", text))
     return re.sub("[\u200b-\u200d\ufeff]", "", text)
 
 
@@ -44,11 +44,15 @@ def brand_problems(text, site, today, brand):
 
 
 def disclosed(text, named, phrases):
-    """One of your phrases, literally, in the sentence that first names it or the next one."""
+    """One of your phrases, as whole words, from the sentence that first names it to 200 characters after it:
+    a span of text, not a count of sentences, so «e.g.», «...» or an emoji with a full stop do not move it."""
     norm = lambda t: " ".join(plain(t).lower().split())
     ss = sentences(plain(text))
     first = next((i for i, s in enumerate(ss) if mentions(s, named)), None)
-    return first is not None and any(norm(p) in norm(" ".join(ss[first:first + 2])) for p in phrases)
+    if first is None:
+        return False
+    window = norm(" ".join(ss[first:]))[:len(norm(ss[first])) + 200]
+    return any(re.search(r"(?<!\w)" + re.escape(norm(p)) + r"(?!\w)", window) for p in phrases)
 
 
 def near_duplicates(text, threads, cfg, skip=""):
