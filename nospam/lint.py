@@ -19,7 +19,9 @@ def name_re(n):
 def plain(text):
     # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
     # ´ first: NFKC would split it into a space and an accent.
-    text = unicodedata.normalize("NFKC", re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text))
+    # ™ and ℠ go before NFKC too: it turns them into letters glued to the name («Acme NotesTM»).
+    text = re.sub("[\u2122\u2120\u00ae\u00a9]", "", re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text))
+    text = unicodedata.normalize("NFKC", text)
     return re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphen and other invisibles
 
 
@@ -50,8 +52,11 @@ def disclosed(text, named, phrases):
     norm = lambda t: " ".join(plain(t).lower().split())
     t = norm(text)
     m = min((m for m in (re.search(name_re(n), t, re.I) for n in named) if m), key=lambda m: m.start(), default=None)
-    window = t[max(0, m.start() - 200):m.end() + 200] if m else ""
-    return any(re.search(r"(?<!\w)" + re.escape(norm(p)) + r"(?!\w)", window) for p in phrases)
+    if not m:
+        return False
+    # Whole words are judged on the full text, then the whole phrase must fall inside the span.
+    return any(m.start() - 200 <= f.start() and f.end() <= m.end() + 200
+               for p in phrases for f in re.finditer(r"(?<!\w)" + re.escape(norm(p)) + r"(?!\w)", t))
 
 
 def near_duplicates(text, threads, cfg, skip=""):

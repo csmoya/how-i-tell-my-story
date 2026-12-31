@@ -222,9 +222,11 @@ class Lint(unittest.TestCase):
                        "I built it, i.e. Acme does tags.", "Honestly I built it 🙂. Acme tags."):
             self.assertEqual(ok(honest), [], honest)
         for hidden in ("Acme does it. I built items for it.", "Acme lo hace. Lo he hecho yoga.",
-                       "Acme does it. " + "Long words here. " * 14 + "I built it."):
+                       "Acme does it. " + "Long words here. " * 14 + "I built it.",
+                       "Acme " + "x" * 188 + " I built items for fun.", "rebI built it " + "q" * 188 + " Acme"):
             self.assertIn("without one of your phrases", ok(hidden)[0], hidden)
-        for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes", "Acme\u00adNotes"):
+        for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes", "Acme\u00adNotes", "Acme Notes\u2122 is great",
+                        "Acme Notes\u00ae"):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "nospam.json")
