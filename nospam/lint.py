@@ -9,11 +9,11 @@ def sentences(t):
     return [s for s in re.split(r"(?<=[.!?])\s+", t.strip()) if s]
 
 
-def name_re(n, spaced=False):
-    """Acme Notes also as AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io; with a space, only as you wrote it:
-    «a memory brain» is not «Memory Brain»."""
+def name_re(n):
+    """Acme Notes also as acme notes, AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io; never across a sentence.
+    It errs towards seeing the name: a false alarm costs a look, a miss breaks the silence."""
     parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", n) if p]
-    return r"(?<!\w)" + (" " if spaced else r"(?:[_-]|\.(?!\s))?").join(parts) + r"(?!\w)"
+    return r"(?<!\w)" + r"(?:\s+|[_-]|\.(?!\s))?".join(parts) + r"(?!\w)"
 
 
 def plain(text):
@@ -24,7 +24,7 @@ def plain(text):
 
 def mentions(text, names):
     t = plain(text)
-    return [n for n in names if re.search(name_re(n), t, re.I) or re.search(name_re(n, spaced=True), t)]
+    return [n for n in names if re.search(name_re(n), t, re.I)]
 
 
 def brand_problems(text, site, today, brand):
@@ -45,12 +45,16 @@ def brand_problems(text, site, today, brand):
 
 def disclosed(text, named, patterns):
     """Said once, in the sentence that first names it or the next one."""
-    name = "(?:" + "|".join(name_re(n) for n in named) + "|" + "|".join(name_re(n, True) for n in named) + ")"
-    it = "(?:" + name + r"|(?:it|this)(?: myself| ourselves)?\s*(?=[.,;:!?)]|$))"
+    end = r"(?=\s*(?:[^\w\s]|$)|\s+(?:for|para|because|so|btw|lol|myself|ourselves|yo|solo|sola|and|y)\b)"
+    name = "(?:" + "|".join(name_re(n) for n in named) + ")"
+    it = "(?:" + name + "|it|this)"
     ss = sentences(plain(text))
     first = next((i for i, s in enumerate(ss) if mentions(s, named)), None)
-    return first is not None and any(re.search(p.replace("{name}", name).replace("{it}", it), s, re.I)
-                                     for p in patterns for s in ss[first:first + 2])
+    # «Not that I built it», «no es mío», «I wish I made it»: a negation is not a disclosure.
+    no = re.compile(r"\b(?:not|no|never|wish|nunca|ni)\b|n't\b", re.I)
+    return first is not None and any(
+        not no.search(s) and re.search(p.replace("{name}", name).replace("{it}", it).replace("{end}", end), s, re.I)
+        for p in patterns for s in ss[first:first + 2])
 
 
 def near_duplicates(text, threads, cfg, skip=""):

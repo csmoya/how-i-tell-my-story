@@ -63,7 +63,7 @@ run `evaluate` before it drafts anything and `lint` before it shows you the draf
 ## Config
 
 Everything that is yours lives in `nospam.json`: `limits`, `families`, `brand` (`names`, `silent_until`, and per-site
-`always`/`yes`/`ask`/`no`, matched by prefix; a site with no row counts as `ask`), `lint`, `channels` and where to write the
+`always`/`yes`/`ask`/`no`; the longest key the thread sits under, at a `/`, wins; a site with no row counts as `ask`), `lint`, `channels` and where to write the
 counter. See [example/nospam.json](example/nospam.json).
 
 ## Tests

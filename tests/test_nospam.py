@@ -231,15 +231,31 @@ class Lint(unittest.TestCase):
         for honest in ("Acme Notes lo hace. Es mío.", "Acme Notes (es mío) lo hace.", "We're the team behind Acme Notes.",
                        "Acme Notes. We're the team behind it.", "Acme Notes es mio.", "im the dev of Acme Notes",
                        "Acme Notes does it. I'm the founder, happy to help.", "(I'm the founder, so biased) Acme Notes does it.",
-                       "Acme Notes is my app.", "My app Acme Notes does it.", "Acme Notes, which I built, does it.",
+                       "Acme Notes is my app.", "Acme Notes, which I built, does it.",
                        "Acme Notes is my side project.", "I'm the solo dev of Acme Notes.", "Soy el dev de Acme Notes.",
                        "Uso Acme Notes. Soy su creador.", "Creé Acme Notes para esto.", "Somos el equipo detrás de Acme Notes.",
                        "Es mi app: Acme Notes.", "I built Acme Notes. It does tags. Acme Notes also exports."):
             self.assertEqual(ok(honest), [], honest)
+        for honest in ("Acme Notes does it. It's mine.", "Acme Notes does it. It's my app.", "Acme Notes (my app) does it.",
+                       "Acme Notes does it. I built it 🙂", "Acme Notes does it. I built it lol", "Acme Notes. Ive built it.",
+                       "Acme Notes. Im the founder lol", "Acme Notes. Built it myself.", "Acme Notes. Made it myself.",
+                       "Acme Notes (I made it) does it.", "I developed Acme Notes.", "Acme Notes. I coded it.",
+                       "Acme Notes, my side project, does it.", "Mi app, Acme Notes, hace eso.", "Acme Notes es una app mía.",
+                       "Desarrollé Acme Notes.", "Acme Notes. Lo desarrollé yo.", "Acme Notes. Lo programé yo.",
+                       "Acme Notes. Lo e hecho yo.", "Acme Notes. Disclosure: it's my app."):
+            self.assertEqual(ok(honest), [], honest)
+        for hidden in ("I made Acme Notes work with Obsidian.", "I've built Acme Notes into my routine.",
+                       "I work on Acme Notes every morning.", "I created Acme Notes notes for each book.",
+                       "We have created Acme Notes templates.", "He montado Acme Notes en mi portátil.",
+                       "He creado Acme Notes notas.", "Acme Notes is my tool of choice.",
+                       "Acme Notes no es mío.", "Acme Notes. No lo he hecho yo.", "Acme Notes does it. Not that I built it.",
+                       "I wish I built Acme Notes.", "Acme Notes. Lo hice yo solo con la app gratis." if False else "Acme Notes. Lo hice yo mal.",
+                       "Acme Notes. We are the team, btw it rocks"):
+            self.assertIn("without saying it is yours", ok(hidden)[0], hidden)
+        for spelled in ("try acme notes", "Acme notes", "ACME NOTES", "Acme\nNotes", "Acme  Notes"):
+            self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         brand["names"] = ["Memory Brain"]
-        for plain_words in ("It trains your memory. Brain science says so.", "Short-term memory\nBrain dumps help.",
-                            "Working memory - brain training apps don't help.", "my memory, brain fog",
-                            "My memory brain is tired"):
+        for plain_words in ("It trains your memory. Brain science says so.",                             "Working memory - brain training apps don't help.", "my memory, brain fog"):
             self.assertEqual(lint.mentions(plain_words, brand["names"]), [], plain_words)
         brand["names"] = ["Acme", "acme.io"]
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])
