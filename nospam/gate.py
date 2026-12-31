@@ -1,5 +1,5 @@
 """The gate decides answer or stay quiet before anything is drafted, and the log keeps the quiet ones too."""
-import datetime, json, math, os, sys
+import datetime, json, math, os, re, sys
 
 TYPES = ("answers", "extends", "nuances", "refutes", "nothing")
 # M measured (number, base, date) · E empirical (a practice you use) · D a distinction only · F a public source · N nothing
@@ -17,9 +17,24 @@ def clean_url(url):
     return u
 
 
+REPLY = re.compile(r"/reply-\d+$")
+
+
 def is_reply(url):
-    """Answering someone who answered you. Marked in the address: …/reply-name."""
-    return "/reply-" in url
+    """Answering someone who answered you: …/reply-1, …/reply-2. A number, never their name: it is their data."""
+    return bool(REPLY.search(url))
+
+
+
+def reviewed_after(x):
+    """Hours between posting and the review; replies keep coming for about two days."""
+    posted = datetime.datetime.fromisoformat(x.get("posted_at") or x["posted_on"])
+    seen = datetime.datetime.fromisoformat(x.get("reviewed_at") or x["reviewed_on"])
+    return (seen - posted).total_seconds() / 3600
+
+
+def early(x, cfg):
+    return bool(x.get("reviewed_on")) and reviewed_after(x) < cfg["reply_window_hours"]
 
 
 def site_brakes(site, threads, now, cfg, url=""):
@@ -81,7 +96,8 @@ def verdict(t, threads, now, cfg):
 
 
 def pending(threads, today, cfg):
-    return [x for x in threads if x.get("posted_on") and not x.get("reviewed_on")
+    """Unreviewed, or reviewed before the replies had time to arrive."""
+    return [x for x in threads if x.get("posted_on") and (not x.get("reviewed_on") or early(x, cfg))
             and days(x["posted_on"], today) >= cfg["review_after_days"]]
 
 
@@ -113,7 +129,7 @@ def wilson(k, n, z=1.96):
 
 def closed(threads, today, cfg):
     """Posts old enough that every one had to be reviewed. Reviewing only what notified you would inflate the rate."""
-    return [x for x in threads if x.get("posted_on") and x.get("reviewed_on")
+    return [x for x in threads if x.get("posted_on") and x.get("reviewed_on") and not early(x, cfg)
             and days(x["posted_on"], today) >= cfg["review_after_days"]]
 
 
@@ -128,7 +144,7 @@ def summary(threads, cfg, today):
     rev = [x for x in pub if x.get("reviewed_on")]
     done = closed(threads, today, cfg)
     lines = [f"evaluated {len(threads)} · quiet {sum(x['verdict'] == 'quiet' for x in threads)} · posted {len(pub)} · "
-             f"edited {sum(bool(x.get('edited')) for x in pub)} · reviewed {len(rev)} · "
+             f"edited before posting {sum(bool(x.get('edited')) for x in pub)} · after {sum(bool(x.get('edited_on')) for x in pub)} · reviewed {len(rev)} · "
              f"moderated {sum(bool(x.get('moderated') or x.get('reopened_on')) for x in pub)}",
              f"with a reply, posts at least {cfg['review_after_days']} days old: {rate(done)}; "
              f"{len(rev) - len(done)} reviewed earlier do not count yet"]

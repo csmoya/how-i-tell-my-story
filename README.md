@@ -6,7 +6,7 @@ Python gate you run before you draft a reply: it says DRAFT or QUIET, keeps the 
 post on a site that is already at its limit or already warned you. The story has to be yours: something you measured
 or something you do. With neither, the answer is silence.
 
-![python](https://img.shields.io/badge/python-3.10%2B%20·%20stdlib%20only-blue)
+![python](https://img.shields.io/badge/python-3.9%2B%20·%20stdlib%20only-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 **What it did for one founder from December 24 to 30, 2026** (forums, Facebook groups, Telegram, Discord, LinkedIn):
@@ -35,12 +35,12 @@ so this checks them, and leaves to you what a machine cannot judge (whether the 
 | Value | Novelty and usefulness 0-2: a 0 in either, or no 2 in both, means quiet | "Already said" and "only shows you off" are the two ways a reply reads as promotion |
 | Once per thread | A second post in the same thread, or re-running a QUIET until it passes, is refused | Without it the gate is a suggestion |
 | Pace | 3 posts you start per site every 2 hours, 10 a day; sites under one prefix (Telegram groups) count together | Bursts are what moderators and spam filters see |
-| Replies | A reply to whoever answered you (`…/reply-name`) spends no limit | Answering people back is the conversation, not promotion |
+| Replies | A reply to whoever answered you (`…/reply-1`, `…/reply-2`) spends no limit, and only on a site where you already posted; a name after `/reply-` is refused | Answering people back is the conversation, not promotion; their name is their data, not yours to log |
 | Warnings | A site that warned or deleted stops until you reopen it by hand | One warning is cheap; a second is a ban |
-| Review | Posts older than 7 days must be reviewed before new threads; the reply rate counts only those, with a 95% Wilson range; after 20 of them with fewer than 3 replies, STOP | Reviewing what notified you inflates the rate, and with tens of posts a bare percentage misleads |
+| Review | Posts older than 7 days must be reviewed before new threads, and a review done within 48 hours of posting is asked again; the reply rate counts only those, with a 95% Wilson range; after 20 of them with fewer than 3 replies, STOP | Reviewing what notified you inflates the rate, and with tens of posts a bare percentage misleads |
 | Form | One number at most, no report phrases ("small sample"), no three short sentences in a row, no "On X:" openings | Chained numbers and hedges read as a generated report |
-| Brand | Your product's names are blocked in communities before `silent_until`, and on sites whose rules say `no` or `ask`; your own channels (`always`) are never blocked. Where it may be named, the same message must say it is yours ("I built it", "lo he hecho yo") | A new account that names its product from day one is spam, and hiding that it is yours is unlawful in the EU (UCPD annex I, 22) and under the FTC endorsement guides |
-| Duplicates | A draft that shares 60% or more of its words, in order, with one of your posts fails `lint` | Copy-paste across groups, even lightly reworded, is the first thing reported |
+| Brand | Your product's names are blocked in communities before `silent_until`, and on sites whose rules say `no` or `ask`; your own channels (`always`) are never blocked. Where it may be named, the sentence that names it, or the one next to it, must say it is yours ("I built it", "I'm the founder", "lo he hecho yo"). `AcmeNotes`, `Acme-Notes` and `#acme_notes` count as the name; `edited` runs the same check | A new account that names its product from day one is spam, and hiding that it is yours is unlawful in the EU (UCPD annex I, 22) and under the FTC endorsement guides |
+| Duplicates | A draft of 12 words or more that takes 60% of its words, in order, from one of your posts (or from an earlier version of one) fails `lint`; `posted` and `edited` warn | Copy-paste across groups, even lightly reworded, is the first thing reported |
 
 The limits are a choice, not a platform rule: almost no platform publishes one for ordinary posting, so set yours in
 `nospam.json`. The manual part (directories, cold email, personal profiles) is in [docs/manual-checklist.md](docs/manual-checklist.md).

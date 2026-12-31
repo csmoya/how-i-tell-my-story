@@ -9,7 +9,7 @@
   nospam reopen-site --site URL               only after you decide it
   nospam pending | summary | counter
 
-A reply to whoever answered you ends its --url in /reply-name: it does not spend the limit.
+A reply to whoever answered you ends its --url in /reply-1, /reply-2: it does not spend the limit.
 Everything that is yours lives in nospam.json (or --config PATH).
 """
 import argparse, datetime, sys
@@ -93,6 +93,12 @@ def run(argv=None, now=None):
     if a.cmd == "evaluate":
         if gate.pending(threads, today, cfg):
             sys.exit("There are posts nobody reviewed: run «pending» before looking for new threads.")
+        if "/reply-" in a.url and not gate.is_reply(a.url):
+            sys.exit("Mark a reply as /reply-1, /reply-2: never the person's name.")
+        # In chats you answer under their message, not yours: the site is what must already have your post.
+        if gate.is_reply(a.url) and not any(x["site"] == a.site and x.get("posted_on") and not gate.is_reply(x["url"])
+                                            for x in threads):
+            sys.exit("A reply only follows a post of yours on that site: log that post first.")
         if a.evidence_date and gate.days(a.evidence_date, today) < 0:
             sys.exit("The evidence date is in the future.")
         if t and t.get("posted_on"):
@@ -127,7 +133,7 @@ def run(argv=None, now=None):
         # Logged even past a brake: the post is out, and losing it from the log would be worse.
         warn = gate.site_brakes(t["site"], threads, now, cfg, t["url"])
         warn += lint.brand_problems(a.text, t["site"], today, cfg["brand"])
-        warn += lint.near_duplicates(a.text, threads, cfg)
+        warn += lint.near_duplicates(a.text, threads, cfg, t["url"])
         t.update(posted_on=today.isoformat(), posted_at=now.isoformat(timespec="minutes"), text=a.text, edited=a.edited)
         save()
         print("Logged." + (" WARNING, a brake was skipped: " + "; ".join(warn) if warn else ""))
@@ -135,10 +141,14 @@ def run(argv=None, now=None):
     if a.cmd in ("edited", "review") and not t.get("posted_on"):
         sys.exit("That thread is not logged as posted.")
     if a.cmd == "edited":
+        warn = lint.brand_problems(a.text, t["site"], today, cfg["brand"]) + lint.near_duplicates(a.text, threads, cfg, t["url"])
         t.setdefault("previous_texts", []).append(t["text"])
         t.update(text=a.text, edited_on=today.isoformat())
+        save()
+        print("Logged." + (" WARNING: " + "; ".join(warn) if warn else ""))
+        return warn
     elif a.cmd == "review":
-        t.update(reviewed_on=today.isoformat(), replies=a.replies, moderated=a.moderated or t.get("moderated", False))
+        t.update(reviewed_on=today.isoformat(), reviewed_at=now.isoformat(timespec="minutes"), replies=a.replies, moderated=a.moderated or t.get("moderated", False))
     elif a.cmd == "reopen-site":
         for x in threads:
             if x["site"] == a.site and x.get("moderated"):
