@@ -20,10 +20,13 @@ def name_re(n):
 def plain(text):
     # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
     # ´ first: NFKC would split it into a space and an accent.
-    # Symbols (™ ® 🄬 Ⓐ 🅰 ₹ emoji…) become spaces before NFKC: it would turn them into letters glued to the name.
+    # Symbols (™ ® 🄬 Ⓐ ₹ emoji…) become «·» before NFKC, which would turn them into letters glued to the name;
+    # «·» is not a space, so «memory 🧠 brain» is not the name and an emoji still counts as a character.
     text = re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text)
-    text = "".join(" " if unicodedata.category(c) in ("So", "Sc") else c for c in text)
-    text = unicodedata.normalize("NFKC", text)
+    text = "".join("\u00b7" if unicodedata.category(c) in ("So", "Sc") else c for c in text)
+    # Accents dropped on both sides (names and phrases go through here too): «Acme\u0301» is still Acme.
+    text = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", text))
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     return re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphen and other invisibles
 
 
