@@ -226,7 +226,7 @@ class Lint(unittest.TestCase):
                        "Acme " + "x" * 188 + " I built items for fun.", "rebI built it " + "q" * 188 + " Acme"):
             self.assertIn("without one of your phrases", ok(hidden)[0], hidden)
         for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes", "Acme\u00adNotes", "Acme Notes\u2122 is great",
-                        "Acme Notes\u00ae"):
+                        "Acme Notes\u00ae", "Acme Notes\U0001f12c rocks", "Acme Notes\uff3f", "Acme Notes\u20b9"):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "nospam.json")
@@ -237,6 +237,8 @@ class Lint(unittest.TestCase):
                     config.load(path)
         for spelled in ("try acme notes", "Acme notes", "ACME NOTES", "Acme\nNotes", "Acme  Notes"):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
+        self.assertEqual(lint.mentions("Try Acme Notes\u2122 now", ["Acme Notes\u2122"]), ["Acme Notes\u2122"])  # ™ in the config
+        self.assertEqual(lint.mentions("Try ＡＣＭＥ notes", ["Ａｃｍｅ Notes"]), ["Ａｃｍｅ Notes"])
         brand["names"] = ["Memory Brain"]
         for plain_words in ("It trains your memory. Brain science says so.", "my memory, brain fog"):
             self.assertEqual(lint.mentions(plain_words, brand["names"]), [], plain_words)

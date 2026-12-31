@@ -12,15 +12,17 @@ def sentences(t):
 def name_re(n):
     """Acme Notes also as acme notes, AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io; never across a sentence.
     It errs towards seeing the name: a false alarm costs a look, a miss breaks the silence."""
-    parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", n) if p]
-    return r"(?<!\w)" + r"(?:\s*[_\-\u2010-\u2015]+\s*|\s+|\.(?!\s))?".join(parts) + r"(?!\w)"
+    parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", plain(n)) if p]  # «Acme Notes™» in the config too
+    # Edges: no letter or digit around it; an underscore may touch it («Acme Notes＿»).
+    return r"(?<![^\W_])" + r"(?:\s*[_\-\u2010-\u2015]+\s*|\s+|\.(?!\s))?".join(parts) + r"(?![^\W_])"
 
 
 def plain(text):
     # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
     # ´ first: NFKC would split it into a space and an accent.
-    # ™ and ℠ go before NFKC too: it turns them into letters glued to the name («Acme NotesTM»).
-    text = re.sub("[\u2122\u2120\u00ae\u00a9]", "", re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text))
+    # Symbols (™ ® 🄬 Ⓐ 🅰 ₹ emoji…) become spaces before NFKC: it would turn them into letters glued to the name.
+    text = re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text)
+    text = "".join(" " if unicodedata.category(c) in ("So", "Sc") else c for c in text)
     text = unicodedata.normalize("NFKC", text)
     return re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphen and other invisibles
 
