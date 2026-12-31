@@ -39,22 +39,16 @@ def brand_problems(text, site, today, brand):
     if policy != "yes":
         return [f"names {', '.join(named)} on a site whose rules say «{policy}»: answer without the product"]
     if not disclosed(text, named, brand["disclosure"]):
-        return [f"names {', '.join(named)} without saying it is yours, next to the name: «I built it», «lo he hecho yo»"]
+        return [f"names {', '.join(named)} without one of your phrases next to it: " + ", ".join(f"«{p}»" for p in brand["disclosure"])]
     return []
 
 
-def disclosed(text, named, patterns):
-    """Said once, in the sentence that first names it or the next one."""
-    end = r"(?=\s*(?:[^\w\s]|$)|\s+(?:for|para|because|so|btw|lol|myself|ourselves|yo|solo|sola|and|y)\b)"
-    name = "(?:" + "|".join(name_re(n) for n in named) + ")"
-    it = "(?:" + name + "|it|this)"
+def disclosed(text, named, phrases):
+    """One of your phrases, literally, in the sentence that first names it or the next one."""
+    norm = lambda t: " ".join(plain(t).lower().split())
     ss = sentences(plain(text))
     first = next((i for i, s in enumerate(ss) if mentions(s, named)), None)
-    # «Not that I built it», «no es mío», «I wish I made it»: a negation is not a disclosure.
-    no = re.compile(r"\b(?:not|no|never|wish|nunca|ni)\b|n't\b", re.I)
-    return first is not None and any(
-        not no.search(s) and re.search(p.replace("{name}", name).replace("{it}", it).replace("{end}", end), s, re.I)
-        for p in patterns for s in ss[first:first + 2])
+    return first is not None and any(norm(p) in norm(" ".join(ss[first:first + 2])) for p in phrases)
 
 
 def near_duplicates(text, threads, cfg, skip=""):

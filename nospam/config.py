@@ -14,34 +14,9 @@ DEFAULTS = {
     # mention per site: always (your own channel) | yes | ask | no. Before silent_until, only "always" sites may name it.
     # Where the product may be named, the same message must say it is yours (EU UCPD annex I.22, FTC endorsement guides).
     "brand": {"names": [], "silent_until": "", "sites": {}, "disclosure": [
-        # {name} is the product's name, {it} also «it»/«this», {end} the end of the clause (punctuation, emoji,
-        # «for», «btw»…): «I made it to the meetup», «I made X work with Y» are not authorship. Said once, next to
-        # the first mention; a sentence with a negation never counts.
-        r"(?:^|\b(?:I|we|I've|Ive|we've|I have|we have) )(?:built|created|coded|developed|wrote) {it}{end}",
-        r"\b(?:I|we|I've|Ive|we've|I have|we have) (?:made|maintain|run) {name}{end}",
-        r"\b(?:I|we) work on {name}{end}", r"(?:^|\W)made (?:it|this) (?:myself|ourselves)\b",
-        r"\((?:I|we) (?:made|built) it\)", r"\b(?:I'm|Im|I am|we're|we are) building {it}{end}",
-        r"\b{name},? which (?:I|we) (?:built|made|wrote|created|developed)\b",
-        r"\b{name} is something (?:I|we) (?:built|made)\b",
-        r"\b(?:{name} is|it's|its|it is|that's) (?:mine|ours){end}",
-        r"\b(?:{name} is|it's|its|it is) (?:my|our) (?:own )?(?:app|tool|side project|project|product|plugin|startup){end}",
-        r"\((?:disclaimer: |disclosure: )?(?:mine|my app|my tool|my own tool|my project|my side project)\)",
-        r"\b(?:disclaimer|disclosure): (?:mine|it's mine|it's my \w+|(?:I|we) (?:built|made|created|work on|maintain)\b)",
-        r"\b{name}, (?:my|our) (?:own )?(?:app|tool|side project|project|product|plugin),",
-        r"\b(?:my|our|mi) (?:own )?(?:app|tool|side project|herramienta|proyecto),? {name},",
-        r"\b(?:I'm|Im|I am|we're|we are) (?:the |its |one of the |a (?=co-?founder))(?:solo |indie |lead )?"
-        r"(?:founder|co-?founder|maker|creator|author|dev|developer)s?(?: (?:of|behind) {it}|{end}|\.)",
-        r"\b(?:I'm|Im|I am|we're|we are) (?:the |one of the )?(?:team|people|folks) (?:behind|that built|who built) {it}",
-        r"\b(?:lo|la) (?:he|hemos|e|hice|hicimos) (?:hecho |creado |montado |desarrollado |programado )?(?:yo|nosotros){end}",
-        r"\b(?:lo|la) (?:desarrollé|programé|creé|monté) (?:yo|nosotros){end}",
-        r"\bque (?:he|hemos) (?:hecho|creado|montado|desarrollado) (?:yo|nosotros)\b",
-        r"\b(?:es|son) (?:mío|mía|mio|mia|nuestro|nuestra){end}",
-        r"\b{name} es (?:una |un )?(?:app |herramienta |proyecto )?(?:mío|mía|mio|mia|nuestro|nuestra){end}",
-        r"\b(?:he|hemos|hice|hicimos|creé|cree|desarrollé|programé) (?:creado |hecho |desarrollado |programado )?{name}{end}",
-        r"\b(?:soy|somos) (?:el |la |los |las |su |sus |uno de los )?(?:autor|autora|creador|creadora|fundador|fundadora|"
-        r"creadores|fundadores|dev|desarrollador|desarrolladora)(?: (?:de|detrás de|detras de) {it}|{end}|\.)",
-        r"\b(?:soy|somos) (?:el |parte del )?equipo (?:detrás de|detras de|de) {it}",
-        r"\bes mi (?:app|herramienta|proyecto|plugin|producto){end}"]},
+        # Your own phrases, taken literally (case, spacing and curly quotes aside): the lint does not guess what
+        # a sentence means. Write one of them in the sentence that first names the product, or the next one.
+        "I built it", "I'm the founder", "lo he hecho yo", "soy el creador"]},
     "lint": {
         "max_numbers": 1,
         "short_words": 9,
