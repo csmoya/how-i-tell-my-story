@@ -4,7 +4,7 @@ from nospam import cli, config, counter, gate, lint
 D = lambda y, m, d, h=12, mi=0: datetime.datetime(y, m, d, h, mi)
 TODAY = D(2026, 12, 24)
 U = "https://x.com/"
-SITE = {"g": "https://x.com", "other": "https://x.com/k"}  # every test url starts with its site
+SITE = {"g": "https://x.com", "other": "https://x.com/k2"}  # every test url starts with its site
 L = "I keep one line per project in the file and Claude reads it before it starts."
 
 
@@ -101,9 +101,13 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.brakes("s", ten, D(2026, 12, 24, 23), "https://f/9/reply-2"), [])
         self.assertTrue(self.brakes("s", [{**ten[0], "moderated": True}], D(2026, 12, 24, 23), "https://f/9/reply-1"))
         self.assertFalse(gate.is_reply("https://forum/t/reply-templates-plugin/123"))  # a slug is not a reply
+        old = [{**x, "url": f"https://f/{i}/reply-ana"} for i, x in enumerate(ten)]     # logs from before numbers
+        self.assertEqual(self.brakes("s", old, D(2026, 12, 24, 23)), [])
 
     def test_replies_carry_a_number_and_follow_your_thread(self):
         self.assertTrue(self.fails(lambda: self.ev("t/reply-ana")))      # their name stays out of your log
+        self.assertTrue(self.fails(lambda: self.ev("t/reply-ana/reply-2")))
+        self.assertTrue(self.fails(lambda: self.ev("t/reply-")))
         self.assertTrue(self.fails(lambda: self.ev("t/reply-1")))        # no post of yours on that site to reply to
         self.assertEqual(self.ev("t"), "draft")
         self.post("t", "first")
@@ -113,6 +117,9 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.ev("t/reply-1", now=D(2026, 12, 24, 12, 30)), "draft")     # answering back is not
         self.assertEqual(self.ev("w", n=0), "quiet")
         self.assertTrue(self.fails(lambda: self.ev("w/reply-1")))       # a QUIET does not come back as a reply
+        self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", SITE["g"] + "/u", "--url", U + "u0/1",
+                                                     "--type", "answers", "--evidence", "E", "--evidence-date", "2026-12-20",
+                                                     "--novelty", "1", "--usefulness", "2", "--reason", "r")))  # u is not u0
         self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", SITE["g"], "--url", "https://other.com/x/reply-1",
                                                      "--type", "answers", "--evidence", "E", "--evidence-date", "2026-12-20",
                                                      "--novelty", "1", "--usefulness", "2", "--reason", "r")))  # not on that site
@@ -189,7 +196,12 @@ class Lint(unittest.TestCase):
 
     def test_brand(self):
         brand = {**self.cfg["brand"], "names": ["Acme", "acme.io"], "silent_until": "2027-02-01",
-                 "sites": {"https://ok.com": "yes", "https://strict.com": "no", "https://mine.com": "always"}}
+                 "sites": {"https://ok.com": "yes", "https://strict.com": "no", "https://mine.com": "always",
+                           "https://g.com/r": "no", "https://g.com/r/acme/": "always", "https://g.com/111": "yes"}}
+        day = datetime.date(2027, 3, 1)
+        self.assertEqual(lint.brand_problems("Acme", "https://g.com/r/acme", day, brand), [])          # longest key wins
+        self.assertIn("«no»", lint.brand_problems("Acme", "https://g.com/r/other", day, brand)[0])
+        self.assertIn("«ask»", lint.brand_problems("Acme", "https://g.com/1112", day, brand)[0])    # …/111 is not …/1112
         b = lambda t, site, day: lint.brand_problems(t, site, datetime.date.fromisoformat(day), brand)
         self.assertIn("before 2027-02-01", b("I built Acme for this.", "https://ok.com/x", "2027-01-31")[0])
         ok = lambda t: b(t, "https://ok.com/x", "2027-02-01")
@@ -202,7 +214,7 @@ class Lint(unittest.TestCase):
         self.assertIn("without saying", b("try acme io", "https://ok.com/x", "2027-02-01")[0])   # acme.io written loosely
         brand["names"] = ["Acme Notes"]
         for honest in ("I’m the founder of Acme Notes.", "I am the founder of Acme Notes.", "I'm a co-founder of Acme Notes.",
-                       "I run Acme Notes.", "I'm building Acme Notes.", "Full disclosure: I work on Acme Notes.",
+                       "I've built Acme Notes.", "I'm building Acme Notes.", "Full disclosure: I work on Acme Notes.",
                        "Acme Notes (my own tool) does it.", "He creado Acme Notes para esto.", "Hice Acme Notes para esto."):
             self.assertEqual(ok(honest), [], honest)
         for hidden in ("I made it to the meetup last week. Acme Notes does that well.", "We made it through. Acme Notes helped.",
@@ -211,11 +223,23 @@ class Lint(unittest.TestCase):
                        "I'm the developer on my team. We use Acme Notes.", "Acme Notes is my favourite tool.",
                        "Acme Notes es nuestra herramienta favorita.", "Uso Acme Notes para las notas que he hecho esta semana.",
                        "Esa receta la hice yo. Uso Acme Notes para guardarla.", "Soy el autor del hilo original. Acme Notes lo resuelve.",
-                       "Acme​Notes does that."):
+                       "Acme\u200bNotes does that.", "We run Acme Notes at work.", "Acme Notes is great. I'm a dev.",
+                       "Disclosure: I have no affiliation. Acme Notes works.", "Full disclosure: I'm just a user of Acme Notes.",
+                       "Acme Notes does tags. I'm the dev of my own plugin.", "Acme Notes worked for me. I made it!",
+                       "Acme Notes is mine to recommend.", "I built it. Acme Notes."):
             self.assertIn("without saying it is yours", ok(hidden)[0], hidden)
+        for honest in ("Acme Notes lo hace. Es mío.", "Acme Notes (es mío) lo hace.", "We're the team behind Acme Notes.",
+                       "Acme Notes. We're the team behind it.", "Acme Notes es mio.", "im the dev of Acme Notes",
+                       "Acme Notes does it. I'm the founder, happy to help.", "(I'm the founder, so biased) Acme Notes does it.",
+                       "Acme Notes is my app.", "My app Acme Notes does it.", "Acme Notes, which I built, does it.",
+                       "Acme Notes is my side project.", "I'm the solo dev of Acme Notes.", "Soy el dev de Acme Notes.",
+                       "Uso Acme Notes. Soy su creador.", "Creé Acme Notes para esto.", "Somos el equipo detrás de Acme Notes.",
+                       "Es mi app: Acme Notes.", "I built Acme Notes. It does tags. Acme Notes also exports."):
+            self.assertEqual(ok(honest), [], honest)
         brand["names"] = ["Memory Brain"]
         for plain_words in ("It trains your memory. Brain science says so.", "Short-term memory\nBrain dumps help.",
-                            "Working memory - brain training apps don't help.", "my memory, brain fog"):
+                            "Working memory - brain training apps don't help.", "my memory, brain fog",
+                            "My memory brain is tired"):
             self.assertEqual(lint.mentions(plain_words, brand["names"]), [], plain_words)
         brand["names"] = ["Acme", "acme.io"]
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])

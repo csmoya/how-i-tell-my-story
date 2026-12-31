@@ -14,16 +14,23 @@ DEFAULTS = {
     # mention per site: always (your own channel) | yes | ask | no. Before silent_until, only "always" sites may name it.
     # Where the product may be named, the same message must say it is yours (EU UCPD annex I.22, FTC endorsement guides).
     "brand": {"names": [], "silent_until": "", "sites": {}, "disclosure": [
-        # {it} is the product's name or «it»/«this» ending the clause; each must sit in the sentence that names it,
-        # or the next one. Generic «I made it to…», «la hice yo» before the name do not count.
-        r"\b(?:I|we) (?:built|made|wrote|created|run|maintain|work on) {it}", r"\b(?:I'm|I am|we're|we are) building {it}",
-        r"\b{it} is (?:mine|ours|my own|our own)\b", r"\b{it} \((?:mine|ours|my own|our own)\b",
-        r"\b(?:I'm|I am|we're|we are) (?:the|its|a|one of the) (?:founder|co-?founder|maker|creator|author|dev|developer)s?(?: of {it}|\W*$)",
-        r"\b(?:full )?disclosure: (?:I|we)\b", r"\b(?:my|our) own (?:tool|app|product|plugin)\b",
+        # {name} is the product's name; {it} also «it»/«this» closing the clause. Said once, next to the first mention.
+        r"\b(?:I|we|I've|we've|I have|we have) (?:built|made|wrote|created|maintain|work on) {name}",
+        r"\b(?:I|we|I've|we've|I have|we have) (?:built|created) {it}", r"\b(?:I'm|Im|I am|we're|we are) building {it}",
+        r"\b{name},? which (?:I|we) (?:built|made|wrote|created)\b", r"\b{name} is something (?:I|we) (?:built|made)\b",
+        r"\b{name} is (?:mine|ours|my own|our own)\s*(?=[.,;:!?)]|$)", r"\b{name} \((?:mine|ours|my own|our own)\b",
+        r"\b{name} is (?:my|our) (?:own )?(?:app|tool|side project|project|product|plugin|startup)\b",
+        r"\b(?:my|our) (?:own )?(?:app|tool|side project|product|plugin),? {name}",
+        r"\b(?:I'm|Im|I am|we're|we are) (?:the |its |one of the |a (?=co-?founder))(?:solo |indie |lead )?"
+        r"(?:founder|co-?founder|maker|creator|author|dev|developer|team|people|folks)s?"
+        r"(?: (?:of|behind) {it}|\s*(?=[,;:!()]|$)|\s+(?:so|btw|here)\b|\.)",
         r"\b(?:lo|la) (?:he|hemos|hice|hicimos) (?:hecho |creado |montado )?(?:yo|nosotros)\b",
-        r"\bque (?:he|hemos) (?:hecho|creado|montado) (?:yo|nosotros)\b", r"\b{it} es (?:mío|mía)\b",
-        r"\b(?:he|hemos|hice|hicimos) (?:creado |hecho |montado )?{it}",
-        r"\b(?:soy|somos) (?:el |la |los |uno de los )?(?:autor|autora|creador|creadora|fundador|fundadora|creadores|fundadores)(?: de {it}|\W*$)"]},
+        r"\bque (?:he|hemos) (?:hecho|creado|montado) (?:yo|nosotros)\b",
+        r"\b(?:es|son) (?:mío|mía|mio|mia|nuestro|nuestra)\s*(?=[.,;:!?)]|$)", r"\b{name} es (?:mío|mía|mio|mia)\b",
+        r"\b(?:he|hemos|hice|hicimos|creé|cree|monté|programé) (?:creado |hecho |montado )?{name}",
+        r"\b(?:soy|somos) (?:el |la |los |las |su |sus |uno de los )?(?:autor|autora|creador|creadora|fundador|fundadora|"
+        r"creadores|fundadores|dev|desarrollador|desarrolladora|equipo)(?: (?:de|detrás de|detras de) {it}|\s*(?=[,;:!)]|$)|\.)",
+        r"\bes mi (?:app|herramienta|proyecto|plugin|producto)\s*(?=[:.,;!)]|$)"]},
     "lint": {
         "max_numbers": 1,
         "short_words": 9,

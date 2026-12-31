@@ -17,11 +17,11 @@ def clean_url(url):
     return u
 
 
-REPLY = re.compile(r"/reply-[0-9]+$")
+REPLY = re.compile(r"/reply-[^/]+$")  # logs before 31-dic-2026 used names: they still count as replies
 
 
 def is_reply(url):
-    """Answering someone who answered you: …/reply-1, …/reply-2. A number, never their name: it is their data."""
+    """Answering someone who answered you: …/reply-1, …/reply-2. New ones take a number, never a name: it is their data."""
     return bool(REPLY.search(url))
 
 

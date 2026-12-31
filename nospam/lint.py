@@ -9,10 +9,11 @@ def sentences(t):
     return [s for s in re.split(r"(?<=[.!?])\s+", t.strip()) if s]
 
 
-def name_re(n):
-    """Acme Notes also as AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io."""
+def name_re(n, spaced=False):
+    """Acme Notes also as AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io; with a space, only as you wrote it:
+    «a memory brain» is not «Memory Brain»."""
     parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", n) if p]
-    return r"(?<!\w)" + r"(?:[ _-]|\.(?!\s))?".join(parts) + r"(?!\w)"  # one joiner, never across a sentence or a line
+    return r"(?<!\w)" + (" " if spaced else r"(?:[_-]|\.(?!\s))?").join(parts) + r"(?!\w)"
 
 
 def plain(text):
@@ -22,12 +23,15 @@ def plain(text):
 
 
 def mentions(text, names):
-    return [n for n in names if re.search(name_re(n), plain(text), re.I)]
+    t = plain(text)
+    return [n for n in names if re.search(name_re(n), t, re.I) or re.search(name_re(n, spaced=True), t)]
 
 
 def brand_problems(text, site, today, brand):
     named = mentions(text, brand["names"])
-    policy = next((v for k, v in brand["sites"].items() if site and site.startswith(k)), "ask")
+    # The longest key that the site sits under: …/111 does not cover …/1112, and r/acme beats r/.
+    keys = [k for k in brand["sites"] if site and (site + "/").startswith(k.rstrip("/").lower() + "/")]
+    policy = brand["sites"][max(keys, key=len)] if keys else "ask"
     if not named or policy == "always":  # your own channels: the silence is for other people's communities
         return []
     if brand["silent_until"] and today < datetime.date.fromisoformat(brand["silent_until"]):
@@ -40,11 +44,13 @@ def brand_problems(text, site, today, brand):
 
 
 def disclosed(text, named, patterns):
-    """Every sentence that names it has the disclosure in it or in the sentence next to it."""
-    it = "(?:" + "|".join(name_re(n) for n in named) + r"|(?:it|this)(?: myself| ourselves)?\s*(?:[.,;:!?)]|$))"
+    """Said once, in the sentence that first names it or the next one."""
+    name = "(?:" + "|".join(name_re(n) for n in named) + "|" + "|".join(name_re(n, True) for n in named) + ")"
+    it = "(?:" + name + r"|(?:it|this)(?: myself| ourselves)?\s*(?=[.,;:!?)]|$))"
     ss = sentences(plain(text))
-    says = [any(re.search(p.replace("{it}", it), s, re.I) for p in patterns) for s in ss]
-    return all(any(says[i:i + 2]) for i, s in enumerate(ss) if mentions(s, named))
+    first = next((i for i, s in enumerate(ss) if mentions(s, named)), None)
+    return first is not None and any(re.search(p.replace("{name}", name).replace("{it}", it), s, re.I)
+                                     for p in patterns for s in ss[first:first + 2])
 
 
 def near_duplicates(text, threads, cfg, skip=""):

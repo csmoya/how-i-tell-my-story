@@ -2,7 +2,7 @@
 
   nospam evaluate --site URL --url URL --type T --evidence M|E|D|F|N [--evidence-date YYYY-MM-DD]
                   --novelty 0-2 --usefulness 0-2 --reason "..." [--reopen "what changed"]
-  nospam lint --text "..." [--site URL]      exits 1 when something fails
+  nospam lint --text "..." [--site URL] [--url URL]    exits 1 when something fails
   nospam posted --url URL --text "final text" [--edited]
   nospam edited --url URL --text "new text"
   nospam review --url URL --replies N [--moderated]
@@ -53,6 +53,7 @@ def parser():
     li = sub.add_parser("lint")
     li.add_argument("--text", type=_text, required=True)
     li.add_argument("--site", type=_url)
+    li.add_argument("--url", type=_url, help="the thread, when you lint a new text for a post already out")
     for name in ("posted", "edited"):
         p = sub.add_parser(name)
         p.add_argument("--url", type=_url, required=True)
@@ -93,9 +94,9 @@ def run(argv=None, now=None):
     if a.cmd == "evaluate":
         if gate.pending(threads, today, cfg):
             sys.exit("There are posts to review, new or reviewed before replies could arrive: run «pending» first.")
-        if not a.url.startswith(a.site):
+        if not (a.url + "/").startswith(a.site + "/"):
             sys.exit("The thread is not on that site: --url has to start with --site.")
-        if re.search(r"/reply-[^/]*$", a.url) and not gate.is_reply(a.url):
+        if (gate.is_reply(a.url) or a.url.endswith("/reply-")) and re.search(r"/reply-(?![0-9]+(?:/|$))", a.url):
             sys.exit("Mark a reply as /reply-1, /reply-2: never the person's name.")
         if gate.is_reply(a.url):
             # In chats you answer under their message, not yours: the site is what must already have your post.
@@ -123,7 +124,7 @@ def run(argv=None, now=None):
         print(new["verdict"].upper() + (" · " + "; ".join(no) if no else ""))
         return new["verdict"]
     if a.cmd == "lint":
-        no = lint.problems(a.text, cfg, a.site or "", today) + lint.near_duplicates(a.text, threads, cfg)
+        no = lint.problems(a.text, cfg, a.site or "", today) + lint.near_duplicates(a.text, threads, cfg, a.url or "")
         print("\n".join("✗ " + x for x in no) or "Form is fine. Now read it aloud.")
         if no:
             sys.exit(1)
