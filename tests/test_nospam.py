@@ -209,7 +209,7 @@ class Lint(unittest.TestCase):
                        "Acme   does it. I BUILT IT lol", "ＡＣＭＥ does it, soy el creador.", "I built it: Acme."):
             self.assertEqual(ok(honest), [], honest)
         for hidden in ("Acme does that well.", "I built a shelf last week. Acme does it.", "We built Acme.",
-                       "I built it. Then nothing. Acme does that.", "#Acme does it. It's mine.", "Acme does it. I build it."):
+                       "#Acme does it. It's mine.", "Acme does it. I build it."):
             self.assertIn("without one of your phrases", ok(hidden)[0], hidden)
         self.assertIn("«lo he hecho yo»", b("try acme io", "https://ok.com/x", "2027-02-01")[0])   # acme.io written loosely
         brand["disclosure"] = ["We built Acme"]                                                    # yours replace the defaults
@@ -218,18 +218,19 @@ class Lint(unittest.TestCase):
         brand["disclosure"] = self.cfg["brand"]["disclosure"]
         for honest in ("Acme does it, e.g. tags. I built it.", "Acme does it. Dr. Smith said so. I built it.",
                        "Acme does it... well. I built it.", "Acme does it 🙂. Honestly. I built it.", "Acme. I\u2018m the founder.",
-                       "Acme. I\u02bcm the founder.", "Acme. I`m the founder."):
+                       "Acme. I\u02bcm the founder.", "Acme. I`m the founder.", "Acme. I\u00b4m the founder.", "I built it... Acme is the name.",
+                       "I built it, i.e. Acme does tags.", "Honestly I built it 🙂. Acme tags."):
             self.assertEqual(ok(honest), [], honest)
         for hidden in ("Acme does it. I built items for it.", "Acme lo hace. Lo he hecho yoga.",
                        "Acme does it. " + "Long words here. " * 14 + "I built it."):
             self.assertIn("without one of your phrases", ok(hidden)[0], hidden)
-        for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes"):
+        for spelled in ("Acme - Notes", "Acme__Notes", "Acme\u2011Notes", "Acme\u2013Notes", "Acme\u00adNotes"):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "nospam.json")
-            for bad in ("I built it", [""], []):   # a string or an empty phrase would match everything
+            for bad in ("I built it", [""], [], None):   # a string or an empty phrase would match everything
                 with open(path, "w") as f:
-                    json.dump({"brand": {"disclosure": bad}}, f)
+                    json.dump({"brand": {"disclosure": bad}} if bad is not None else {"brand": None}, f)
                 with self.assertRaises(SystemExit):
                     config.load(path)
         for spelled in ("try acme notes", "Acme notes", "ACME NOTES", "Acme\nNotes", "Acme  Notes"):

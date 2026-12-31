@@ -18,8 +18,9 @@ def name_re(n):
 
 def plain(text):
     # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
-    text = re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", unicodedata.normalize("NFKC", text))
-    return re.sub("[\u200b-\u200d\ufeff]", "", text)
+    # ´ first: NFKC would split it into a space and an accent.
+    text = unicodedata.normalize("NFKC", re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text))
+    return re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphen and other invisibles
 
 
 def mentions(text, names):
@@ -44,14 +45,12 @@ def brand_problems(text, site, today, brand):
 
 
 def disclosed(text, named, phrases):
-    """One of your phrases, as whole words, from the sentence that first names it to 200 characters after it:
-    a span of text, not a count of sentences, so «e.g.», «...» or an emoji with a full stop do not move it."""
+    """One of your phrases, as whole words, within 200 characters before or after the first mention.
+    Characters, not sentences: «e.g.», «...» or an emoji with a full stop do not move it."""
     norm = lambda t: " ".join(plain(t).lower().split())
-    ss = sentences(plain(text))
-    first = next((i for i, s in enumerate(ss) if mentions(s, named)), None)
-    if first is None:
-        return False
-    window = norm(" ".join(ss[first:]))[:len(norm(ss[first])) + 200]
+    t = norm(text)
+    m = min((m for m in (re.search(name_re(n), t, re.I) for n in named) if m), key=lambda m: m.start(), default=None)
+    window = t[max(0, m.start() - 200):m.end() + 200] if m else ""
     return any(re.search(r"(?<!\w)" + re.escape(norm(p)) + r"(?!\w)", window) for p in phrases)
 
 

@@ -15,7 +15,7 @@ DEFAULTS = {
     # Where the product may be named, the same message must say it is yours (EU UCPD annex I.22, FTC endorsement guides).
     "brand": {"names": [], "silent_until": "", "sites": {}, "disclosure": [
         # Your own phrases, taken literally (case, spacing and curly quotes aside): the lint does not guess what
-        # a sentence means. Write one of them in the sentence that first names the product, or the next one.
+        # a sentence means. Write one of them within 200 characters of the first mention.
         "I built it", "I'm the founder", "lo he hecho yo", "soy el creador"]},
     "lint": {
         "max_numbers": 1,
@@ -40,6 +40,8 @@ def load(path):
             sys.exit(f"{path} is not valid JSON: {e}")
         for k, v in mine.items():
             cfg[k] = {**cfg[k], **v} if isinstance(cfg.get(k), dict) and isinstance(v, dict) else v
+    if not isinstance(cfg["brand"], dict):
+        sys.exit("brand must be an object: {\"names\": [...], \"disclosure\": [...]}")
     said = cfg["brand"].get("disclosure")
     if not isinstance(said, list) or not said or not all(isinstance(p, str) and p.strip() for p in said):
         sys.exit("brand.disclosure must be a list of your phrases, none empty: [\"I built it\", \"lo he hecho yo\"]")
