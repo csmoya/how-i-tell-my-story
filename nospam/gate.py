@@ -17,7 +17,7 @@ def clean_url(url):
     return u
 
 
-REPLY = re.compile(r"/reply-\d+$")
+REPLY = re.compile(r"/reply-[0-9]+$")
 
 
 def is_reply(url):
@@ -29,7 +29,8 @@ def is_reply(url):
 def reviewed_after(x):
     """Hours between posting and the review; replies keep coming for about two days."""
     posted = datetime.datetime.fromisoformat(x.get("posted_at") or x["posted_on"])
-    seen = datetime.datetime.fromisoformat(x.get("reviewed_at") or x["reviewed_on"])
+    # Reviews logged before reviewed_at existed count from the end of their day: never ask again for nothing.
+    seen = datetime.datetime.fromisoformat(x.get("reviewed_at") or x["reviewed_on"] + "T23:59")
     return (seen - posted).total_seconds() / 3600
 
 

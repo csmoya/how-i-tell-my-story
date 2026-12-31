@@ -9,7 +9,7 @@ description = "Answer in communities only with something of your own, at a pace 
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Carlos Moya"}]
-requires-python = ">=3.10"
+requires-python = ">=3.9"
 dependencies = []
 
 [project.scripts]

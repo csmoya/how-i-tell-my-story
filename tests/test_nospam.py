@@ -4,6 +4,7 @@ from nospam import cli, config, counter, gate, lint
 D = lambda y, m, d, h=12, mi=0: datetime.datetime(y, m, d, h, mi)
 TODAY = D(2026, 12, 24)
 U = "https://x.com/"
+SITE = {"g": "https://x.com", "other": "https://x.com/k"}  # every test url starts with its site
 L = "I keep one line per project in the file and Claude reads it before it starts."
 
 
@@ -21,7 +22,7 @@ class Gate(unittest.TestCase):
 
     def ev(self, url, type_="answers", e="E", n=1, u=2, f="2026-12-20", site="g", now=TODAY, reopen=None):
         extra = ["--reopen", reopen] if reopen else []
-        return self.run_("evaluate", "--site", U + site, "--url", U + url, "--type", type_, "--evidence", e,
+        return self.run_("evaluate", "--site", SITE[site], "--url", U + url, "--type", type_, "--evidence", e,
                          "--novelty", str(n), "--usefulness", str(u), "--reason", "r", "--evidence-date", f, *extra, now=now)
 
     def post(self, url, text, now=TODAY):
@@ -56,7 +57,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.ev("f3", "refutes", e="E"), "quiet")
         self.assertEqual(self.ev("h", f="2026-10-01"), "quiet")            # old evidence
         self.assertTrue(self.fails(lambda: self.ev("i", f="2030-01-01")))  # future date
-        self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", U + "g", "--url", "fb", "--type", "nothing",
+        self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", SITE["g"], "--url", "fb", "--type", "nothing",
                                                      "--evidence", "N", "--novelty", "0", "--usefulness", "0", "--reason", "r")))
         self.assertEqual(self.ev("p2"), "draft")
         self.assertEqual(self.ev("p3"), "draft")
@@ -67,15 +68,15 @@ class Gate(unittest.TestCase):
         self.assertIn("100% of it is what you posted", self.post("k2", L)[0])
         self.assertEqual(self.post("p2", "two", D(2026, 12, 24, 12)), [])
         self.assertEqual(self.post("p3", "three", D(2026, 12, 24, 13)), [])
-        self.assertIn("free at 14:00", self.brakes(U + "g", self.log(), D(2026, 12, 24, 13))[0])
-        self.assertEqual(self.brakes(U + "g", self.log(), D(2026, 12, 24, 14)), [])
-        self.assertEqual(self.brakes(U + "other", self.log(), D(2026, 12, 24, 14)), [])
+        self.assertIn("free at 14:00", self.brakes(SITE["g"], self.log(), D(2026, 12, 24, 13))[0])
+        self.assertEqual(self.brakes(SITE["g"], self.log(), D(2026, 12, 24, 14)), [])
+        self.assertEqual(self.brakes(SITE["other"], self.log(), D(2026, 12, 24, 14)), [])
         self.assertTrue(self.fails(lambda: self.ev("z", now=D(2026, 12, 31))))  # pending before new
         for u in ("a", "k2", "p2", "p3"):
             self.run_("review", "--url", U + u, "--replies", "0", *(["--moderated"] if u == "a" else []), now=D(2027, 1, 3))
         self.run_("review", "--url", U + "a", "--replies", "1", now=D(2027, 1, 3))
         self.assertEqual(self.ev("z", f="2027-01-20", now=D(2027, 2, 1)), "quiet")  # still stopped
-        self.run_("reopen-site", "--site", U + "g", now=D(2027, 2, 1))
+        self.run_("reopen-site", "--site", SITE["g"], now=D(2027, 2, 1))
         self.assertEqual(self.ev("z2", f="2027-01-20", now=D(2027, 2, 1)), "draft")
         self.assertTrue(self.fails(lambda: self.run_("review", "--url", U + "a", "--replies", "-5")))
         self.run_("edited", "--url", U + "k2", "--text", "new", now=D(2027, 2, 1))
@@ -110,6 +111,12 @@ class Gate(unittest.TestCase):
             self.ev(f"u{i}", now=D(2026, 12, 24, h)); self.post(f"u{i}", f"post {i}", D(2026, 12, 24, h))
         self.assertEqual(self.ev("v", now=D(2026, 12, 24, 12, 30)), "quiet")             # the burst is spent
         self.assertEqual(self.ev("t/reply-1", now=D(2026, 12, 24, 12, 30)), "draft")     # answering back is not
+        self.assertEqual(self.ev("w", n=0), "quiet")
+        self.assertTrue(self.fails(lambda: self.ev("w/reply-1")))       # a QUIET does not come back as a reply
+        self.assertTrue(self.fails(lambda: self.run_("evaluate", "--site", SITE["g"], "--url", "https://other.com/x/reply-1",
+                                                     "--type", "answers", "--evidence", "E", "--evidence-date", "2026-12-20",
+                                                     "--novelty", "1", "--usefulness", "2", "--reason", "r")))  # not on that site
+        self.assertIn(self.ev("t/reply-templates-plugin/1234", now=D(2026, 12, 24, 15)), ("draft", "quiet"))  # a slug is fine
 
     def test_stop_rule_and_closed_posts(self):
         rev = [{"verdict": "draft", "posted_on": "2026-12-01", "reviewed_on": "2026-12-08", "replies": 0}] * 20
@@ -134,6 +141,8 @@ class Gate(unittest.TestCase):
         later = {**x, "reviewed_on": "2026-12-04", "reviewed_at": "2026-12-04T09:00"}
         self.assertEqual((gate.pending([later], day, self.cfg), gate.closed([later], day, self.cfg)), ([], [later]))
         self.assertEqual(gate.closed([{**later, "posted_at": None, "reviewed_at": None}], day, self.cfg), [later | {"posted_at": None, "reviewed_at": None}])
+        legacy = {**x, "posted_at": "2026-12-01T20:00", "reviewed_on": "2026-12-03", "reviewed_at": None}  # before reviewed_at existed
+        self.assertEqual(gate.pending([legacy], day, self.cfg), [])
 
 
 class Entry(unittest.TestCase):
@@ -170,6 +179,12 @@ class Lint(unittest.TestCase):
         self.assertTrue(d(excerpt + " every time."))
         edited = [{**old[0], "text": "something else entirely", "previous_texts": [old[0]["text"]]}]
         self.assertTrue(lint.near_duplicates(old[0]["text"], edited, self.cfg))   # what you said before an edit counts too
+        src = [{"url": "https://a/2", "posted_on": "2026-12-20", "text": " ".join(f"w{i}" for i in range(27))}]
+        draft = " ".join([f"w{i}" for i in range(12)] + [f"n{i}" for i in range(8)])   # exactly 60 % taken, in order
+        self.assertTrue(lint.near_duplicates(draft, src, self.cfg))
+        moved = " ".join([f"n{i}" for i in range(8)] + [f"w{i}" for i in range(12)])   # the same words, moved to the end
+        self.assertTrue(lint.near_duplicates(moved, src, self.cfg))
+        self.assertEqual(lint.in_order("a b c d".split(), "x a y c d".split()), 3)
         self.assertEqual(lint.near_duplicates("x", [{**old[0], "posted_on": None}], self.cfg), [])  # drafts do not count
 
     def test_brand(self):
@@ -185,6 +200,24 @@ class Lint(unittest.TestCase):
                        "I built it. Then nothing. Then more. Acme does that.", "#Acme does it", "ＡＣＭＥ does it"):
             self.assertIn("without saying it is yours", ok(hidden)[0], hidden)
         self.assertIn("without saying", b("try acme io", "https://ok.com/x", "2027-02-01")[0])   # acme.io written loosely
+        brand["names"] = ["Acme Notes"]
+        for honest in ("I’m the founder of Acme Notes.", "I am the founder of Acme Notes.", "I'm a co-founder of Acme Notes.",
+                       "I run Acme Notes.", "I'm building Acme Notes.", "Full disclosure: I work on Acme Notes.",
+                       "Acme Notes (my own tool) does it.", "He creado Acme Notes para esto.", "Hice Acme Notes para esto."):
+            self.assertEqual(ok(honest), [], honest)
+        for hidden in ("I made it to the meetup last week. Acme Notes does that well.", "We made it through. Acme Notes helped.",
+                       "I wrote that down. Acme Notes keeps it.", "I built this shelf myself. Acme Notes holds the plans.",
+                       "I made items for each task in Acme Notes.", "I'm the founder of a bakery. Acme Notes runs our recipes.",
+                       "I'm the developer on my team. We use Acme Notes.", "Acme Notes is my favourite tool.",
+                       "Acme Notes es nuestra herramienta favorita.", "Uso Acme Notes para las notas que he hecho esta semana.",
+                       "Esa receta la hice yo. Uso Acme Notes para guardarla.", "Soy el autor del hilo original. Acme Notes lo resuelve.",
+                       "Acme​Notes does that."):
+            self.assertIn("without saying it is yours", ok(hidden)[0], hidden)
+        brand["names"] = ["Memory Brain"]
+        for plain_words in ("It trains your memory. Brain science says so.", "Short-term memory\nBrain dumps help.",
+                            "Working memory - brain training apps don't help.", "my memory, brain fog"):
+            self.assertEqual(lint.mentions(plain_words, brand["names"]), [], plain_words)
+        brand["names"] = ["Acme", "acme.io"]
         self.assertIn("«no»", b("see acme.io", "https://strict.com/t", "2027-03-01")[0])
         self.assertIn("«ask»", b("Acme does it", "https://unknown.com/t", "2027-03-01")[0])  # no row means ask
         self.assertEqual(b("I built Acme", "https://mine.com/post", "2027-01-01"), [])          # own channel, even in silence

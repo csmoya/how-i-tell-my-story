@@ -12,7 +12,7 @@
 A reply to whoever answered you ends its --url in /reply-1, /reply-2: it does not spend the limit.
 Everything that is yours lives in nospam.json (or --config PATH).
 """
-import argparse, datetime, sys
+import argparse, datetime, re, sys
 from . import config, counter, gate, lint
 
 
@@ -92,13 +92,18 @@ def run(argv=None, now=None):
 
     if a.cmd == "evaluate":
         if gate.pending(threads, today, cfg):
-            sys.exit("There are posts nobody reviewed: run «pending» before looking for new threads.")
-        if "/reply-" in a.url and not gate.is_reply(a.url):
+            sys.exit("There are posts to review, new or reviewed before replies could arrive: run «pending» first.")
+        if not a.url.startswith(a.site):
+            sys.exit("The thread is not on that site: --url has to start with --site.")
+        if re.search(r"/reply-[^/]*$", a.url) and not gate.is_reply(a.url):
             sys.exit("Mark a reply as /reply-1, /reply-2: never the person's name.")
-        # In chats you answer under their message, not yours: the site is what must already have your post.
-        if gate.is_reply(a.url) and not any(x["site"] == a.site and x.get("posted_on") and not gate.is_reply(x["url"])
-                                            for x in threads):
-            sys.exit("A reply only follows a post of yours on that site: log that post first.")
+        if gate.is_reply(a.url):
+            # In chats you answer under their message, not yours: the site is what must already have your post.
+            # shortcut: the code cannot see who answered you; that part is on your word.
+            if not any(x["site"] == a.site and x.get("posted_on") and not gate.is_reply(x["url"]) for x in threads):
+                sys.exit("A reply only follows a post of yours on that site: log that post first.")
+            if any(x["url"] == gate.REPLY.sub("", a.url) and not x.get("posted_on") for x in threads):
+                sys.exit("That thread was evaluated and not posted: a reply there is not answering anyone.")
         if a.evidence_date and gate.days(a.evidence_date, today) < 0:
             sys.exit("The evidence date is in the future.")
         if t and t.get("posted_on"):

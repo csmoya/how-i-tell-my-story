@@ -1,5 +1,5 @@
 """Does it read like a person telling it, and does it name the product where it should not? Form only: read it aloud."""
-import datetime, difflib, re, unicodedata
+import collections, datetime, re, unicodedata
 
 # "between 2 and 4" and "4 to 6" are one number; Qwen3 or M4 are not numbers.
 NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s*(?:y|a|to|and|-)\s*\d+(?:[.,]\d+)*)?")
@@ -12,11 +12,13 @@ def sentences(t):
 def name_re(n):
     """Acme Notes also as AcmeNotes, Acme-Notes, #acme_notes, acmenotes.io."""
     parts = [re.escape(p) for p in re.split(r"[\s\-_.]+", n) if p]
-    return r"(?<!\w)" + r"[\s\-_.]*".join(parts) + r"(?!\w)"
+    return r"(?<!\w)" + r"(?:[ _-]|\.(?!\s))?".join(parts) + r"(?!\w)"  # one joiner, never across a sentence or a line
 
 
 def plain(text):
-    return unicodedata.normalize("NFKC", text)  # fullwidth and other look-alike forms; shortcut: not Cyrillic homoglyphs
+    # Fullwidth letters, curly apostrophes, zero-width spaces. shortcut: not Cyrillic homoglyphs.
+    text = unicodedata.normalize("NFKC", text).replace("\u2019", "'")
+    return re.sub("[\u200b-\u200d\ufeff]", "", text)
 
 
 def mentions(text, names):
@@ -39,10 +41,10 @@ def brand_problems(text, site, today, brand):
 
 def disclosed(text, named, patterns):
     """Every sentence that names it has the disclosure in it or in the sentence next to it."""
-    it = "(?:" + "|".join([name_re(n) for n in named] + ["it", "this", "that", "lo", "esto"]) + ")"
+    it = "(?:" + "|".join(name_re(n) for n in named) + r"|(?:it|this)(?: myself| ourselves)?\s*(?:[.,;:!?)]|$))"
     ss = sentences(plain(text))
     says = [any(re.search(p.replace("{it}", it), s, re.I) for p in patterns) for s in ss]
-    return all(any(says[max(0, i - 1):i + 2]) for i, s in enumerate(ss) if mentions(s, named))
+    return all(any(says[i:i + 2]) for i, s in enumerate(ss) if mentions(s, named))
 
 
 def near_duplicates(text, threads, cfg, skip=""):
@@ -56,13 +58,23 @@ def near_duplicates(text, threads, cfg, skip=""):
         if not x.get("posted_on") or x["url"] == skip:
             continue
         for old in [x.get("text")] + x.get("previous_texts", []):
-            s = difflib.SequenceMatcher(None, mine, words(old or ""), autojunk=False)
-            if s.quick_ratio() * (len(mine) + len(s.b)) / 2 < top * len(mine):
+            theirs = words(old or "")
+            if sum((collections.Counter(mine) & collections.Counter(theirs)).values()) < top * len(mine) - 1e-9:
                 continue  # even every shared word could not reach the threshold
-            taken = sum(b.size for b in s.get_matching_blocks()) / len(mine)
-            if taken >= top:
+            taken = in_order(mine, theirs) / len(mine)
+            if taken >= top - 1e-9:
                 return [f"{taken:.0%} of it is what you posted in {x['url']}: tell it anew"]
     return []
+
+
+def in_order(a, b):
+    """Longest run of shared words in the same order, gaps allowed (longest common subsequence)."""
+    row = [0] * (len(b) + 1)
+    for w in a:
+        prev = 0
+        for j, v in enumerate(b, 1):
+            prev, row[j] = row[j], prev + 1 if w == v else max(row[j], row[j - 1])
+    return row[-1]
 
 
 def problems(text, cfg, site="", today=None):

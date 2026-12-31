@@ -14,12 +14,16 @@ DEFAULTS = {
     # mention per site: always (your own channel) | yes | ask | no. Before silent_until, only "always" sites may name it.
     # Where the product may be named, the same message must say it is yours (EU UCPD annex I.22, FTC endorsement guides).
     "brand": {"names": [], "silent_until": "", "sites": {}, "disclosure": [
-        # {it} is the product's name or a pronoun; each must sit in the sentence that names it, or the one next to it.
-        r"\b(?:I|we) (?:built|made|wrote|created|maintain) {it}", r"\b{it} is (?:mine|ours|my|our)\b",
-        r"\bI'?m (?:the|its|one of the) (?:founder|co-?founder|maker|creator|author|dev|developer)",
+        # {it} is the product's name or «it»/«this» ending the clause; each must sit in the sentence that names it,
+        # or the next one. Generic «I made it to…», «la hice yo» before the name do not count.
+        r"\b(?:I|we) (?:built|made|wrote|created|run|maintain|work on) {it}", r"\b(?:I'm|I am|we're|we are) building {it}",
+        r"\b{it} is (?:mine|ours|my own|our own)\b", r"\b{it} \((?:mine|ours|my own|our own)\b",
+        r"\b(?:I'm|I am|we're|we are) (?:the|its|a|one of the) (?:founder|co-?founder|maker|creator|author|dev|developer)s?(?: of {it}|\W*$)",
+        r"\b(?:full )?disclosure: (?:I|we)\b", r"\b(?:my|our) own (?:tool|app|product|plugin)\b",
         r"\b(?:lo|la) (?:he|hemos|hice|hicimos) (?:hecho |creado |montado )?(?:yo|nosotros)\b",
-        r"\bque (?:he|hemos) (?:hecho|creado|montado)(?: yo)?\b", r"\b{it} es (?:mío|mía|nuestro|nuestra)\b",
-        r"\b(?:soy|somos) (?:el |la |los |uno de los )?(?:autor|autora|creador|creadora|fundador|fundadora|creadores|fundadores)\b"]},
+        r"\bque (?:he|hemos) (?:hecho|creado|montado) (?:yo|nosotros)\b", r"\b{it} es (?:mío|mía)\b",
+        r"\b(?:he|hemos|hice|hicimos) (?:creado |hecho |montado )?{it}",
+        r"\b(?:soy|somos) (?:el |la |los |uno de los )?(?:autor|autora|creador|creadora|fundador|fundadora|creadores|fundadores)(?: de {it}|\W*$)"]},
     "lint": {
         "max_numbers": 1,
         "short_words": 9,
