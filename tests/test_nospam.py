@@ -230,10 +230,10 @@ class Lint(unittest.TestCase):
             self.assertEqual(lint.mentions(spelled, ["Acme Notes"]), ["Acme Notes"], spelled)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "nospam.json")
-            for bad in ("I built it", [""], [], None, "names"):   # a string or an empty phrase would match everything
+            for bad in ("I built it", [""], [], None, "names", ["_"], "Acme"):   # a string or an empty phrase would match everything
                 with open(path, "w") as f:
-                    json.dump({"brand": {"disclosure": bad}} if bad != "names" else {"brand": {"names": ["🧠"]}}
-                              if bad is not None else {"brand": None}, f)
+                    json.dump({"brand": None} if bad is None else {"brand": {"names": ["🧠"]}} if bad == "names"
+                              else {"brand": {"names": bad}} if bad in (["_"], "Acme") else {"brand": {"disclosure": bad}}, f)
                 with self.assertRaises(SystemExit):
                     config.load(path)
         for spelled in ("try acme notes", "Acme notes", "ACME NOTES", "Acme\nNotes", "Acme  Notes"):
@@ -242,6 +242,7 @@ class Lint(unittest.TestCase):
         self.assertEqual(lint.mentions("Try ＡＣＭＥ notes", ["Ａｃｍｅ Notes"]), ["Ａｃｍｅ Notes"])
         self.assertEqual(lint.mentions("Acme\u0301 Notes rocks", ["Acme Notes"]), ["Acme Notes"])         # a stray accent
         self.assertEqual(lint.mentions("Train your acme 🧠 notes", ["Acme Notes"]), [])                  # an emoji is not a joiner
+        self.assertEqual(lint.mentions("Acme \u00a8 Notes", ["Acme Notes"]), [])                           # nor a loose accent
         self.assertTrue(lint.brand_problems("Acme Notes I built🙂it", "https://ok.com/x", day, {**brand, "names": ["Acme Notes"]}))
         self.assertTrue(lint.brand_problems("Acme Notes " + "🙂 " * 100 + "I built it", "https://ok.com/x", day,
                                             {**brand, "names": ["Acme Notes"]}))                      # emoji count as characters

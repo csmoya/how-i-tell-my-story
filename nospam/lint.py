@@ -23,7 +23,7 @@ def plain(text):
     # Symbols (™ ® 🄬 Ⓐ ₹ emoji…) become «·» before NFKC, which would turn them into letters glued to the name;
     # «·» is not a space, so «memory 🧠 brain» is not the name and an emoji still counts as a character.
     text = re.sub("[\u2018\u2019\u02bc`\u00b4]", "'", text)
-    text = "".join("\u00b7" if unicodedata.category(c) in ("So", "Sc") else c for c in text)
+    text = "".join("\u00b7" if unicodedata.category(c) in ("So", "Sc", "Sk") else c for c in text)  # Sk: ¨ ˜ ¸
     # Accents dropped on both sides (names and phrases go through here too): «Acme\u0301» is still Acme.
     text = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", text))
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")

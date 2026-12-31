@@ -42,8 +42,9 @@ def load(path):
             cfg[k] = {**cfg[k], **v} if isinstance(cfg.get(k), dict) and isinstance(v, dict) else v
     if not isinstance(cfg["brand"], dict):
         sys.exit("brand must be an object: {\"names\": [...], \"disclosure\": [...]}")
-    if not all(isinstance(n, str) and re.search(r"\w", n) for n in cfg["brand"].get("names", [])):
-        sys.exit("brand.names must be words: a name with no letter or digit would match any text")
+    names = cfg["brand"].get("names", [])
+    if not isinstance(names, list) or not all(isinstance(n, str) and re.search(r"[^\W_]", n) for n in names):
+        sys.exit("brand.names must be a list of names with letters: [\"Acme Notes\", \"acme.io\"]")
     said = cfg["brand"].get("disclosure")
     if not isinstance(said, list) or not said or not all(isinstance(p, str) and p.strip() for p in said):
         sys.exit("brand.disclosure must be a list of your phrases, none empty: [\"I built it\", \"lo he hecho yo\"]")
